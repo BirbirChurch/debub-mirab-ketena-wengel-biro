@@ -407,7 +407,7 @@ async function startServer() {
     const hasConfiguredAdmin = Boolean(envPin) || Boolean(authDb.superAdminHash);
     res.json({
       needsInitialSetup: !hasConfiguredAdmin,
-      usingEnvPasscode: Boolean(envPin),
+      usingEnvPasscode: Boolean(envPin) && !authDb.superAdminHash,
     });
   });
 
@@ -505,10 +505,10 @@ async function startServer() {
 
     // 1. SUPER ADMIN PORTAL (የዋና አድሚን)
     if (portal === 'super_admin') {
-      const isMasterAdmin = envPin
-        ? constantTimeStringMatch(pin, envPin)
-        : authDb.superAdminHash
-          ? verifyPinHash(pin, authDb.superAdminHash)
+      const isMasterAdmin = authDb.superAdminHash
+        ? verifyPinHash(pin, authDb.superAdminHash)
+        : envPin
+          ? constantTimeStringMatch(pin, envPin)
           : false;
 
       if (isMasterAdmin) {
@@ -730,7 +730,7 @@ async function startServer() {
     const authDb = readAuthDb();
     if (session.userId === 'super-admin') {
       const envPin = getEnvPasscode();
-      if (envPin) {
+      if (envPin && !authDb.superAdminHash) {
         res.status(400).json({
           error: msg(
             lang,
@@ -927,7 +927,7 @@ async function startServer() {
       const authDb = readAuthDb();
       const envPin = getEnvPasscode();
       res.json({
-        usingEnvPasscode: Boolean(envPin),
+        usingEnvPasscode: Boolean(envPin) && !authDb.superAdminHash,
         accessCodes: sanitizeAccessCodes(authDb.accessCodes),
         auditLogs: authDb.auditLogs,
       });
@@ -941,7 +941,8 @@ async function startServer() {
     (req: AuthenticatedRequest, res) => {
       const lang = getReqLang(req);
       const envPin = getEnvPasscode();
-      if (envPin) {
+      const authDb = readAuthDb();
+      if (envPin && !authDb.superAdminHash) {
         res.status(400).json({
           error: msg(
             lang,
@@ -965,7 +966,6 @@ async function startServer() {
         return;
       }
 
-      const authDb = readAuthDb();
       if (!authDb.superAdminHash || !verifyPinHash(currentPin, authDb.superAdminHash)) {
         res.status(403).json({
           error: msg(lang, 'የአሁኑ ሚስጢር ቁጥር ትክክል አይደለም።', 'Current PIN is incorrect.'),
