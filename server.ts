@@ -1,0 +1,1102 @@
+import 'dotenv/config';
+import crypto from 'crypto';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createServer as createViteServer } from 'vite';
+import { INITIAL_MISSION_DATA } from './src/data/initialData';
+import {
+  GeminiRouteError,
+  runMissionGeminiChat,
+  type ChatContextInput,
+  type ChatRolePreset,
+  type ChatTurnInput,
+} from './server/geminiChat';
+import type {
+  AccessCodeSummary,
+  AuditLogEntry,
+  AuthSession,
+  LoginPortalType,
+  MissionStoreData,
+  NavSection,
+  UserRole,
+} from './src/types/mission';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const DATA_DIR = path.resolve(__dirname, 'data');
+const DB_FILE = path.join(DATA_DIR, 'mission-db.json');
+const AUTH_FILE = path.join(DATA_DIR, 'auth-db.json');
+
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+
+const ALL_SECTIONS: NavSection[] = [
+  'overview',
+  'zone',
+  'fellowships',
+  'gospel',
+  'spiritual',
+  'admin',
+  'missionaries',
+  'superadmin',
+];
+
+const ZONE_DEFAULT_SECTIONS: NavSection[] = [
+  'zone',
+  'overview',
+  'fellowships',
+  'gospel',
+  'spiritual',
+  'admin',
+  'missionaries',
+];
+
+interface StoredAccessCode extends AccessCodeSummary {
+  pinHash: string;
+}
+
+interface AuthDb {
+  superAdminHash: string | null;
+  accessCodes: StoredAccessCode[];
+  auditLogs: AuditLogEntry[];
+}
+
+interface AuthenticatedRequest extends Request {
+  authSession?: AuthSession;
+}
+
+function hashPin(pin: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(pin, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPinHash(pin: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  if (!salt || !keyHex) return false;
+  const expected = Buffer.from(keyHex, 'hex');
+  const actual = crypto.scryptSync(pin, salt, 64);
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+function constantTimeStringMatch(a: string, b: string): boolean {
+  const aHash = crypto.createHash('sha256').update(a).digest();
+  const bHash = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(aHash, bHash);
+}
+
+function signSessionToken(session: AuthSession): string {
+  const payload = Buffer.from(JSON.stringify(session), 'utf-8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token: string): AuthSession | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  if (!payload || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expectedSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8')) as AuthSession;
+    if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() > parsed.expiresAt) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function ensureDirs() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+}
+
+function readDb(): MissionStoreData {
+  ensureDirs();
+  if (!fs.existsSync(DB_FILE)) {
+    fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_MISSION_DATA, null, 2), 'utf-8');
+  }
+  try {
+    const raw = fs.readFileSync(DB_FILE, 'utf-8');
+    return JSON.parse(raw) as MissionStoreData;
+  } catch {
+    return INITIAL_MISSION_DATA;
+  }
+}
+
+function writeDb(data: MissionStoreData) {
+  ensureDirs();
+  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+}
+
+function readAuthDb(): AuthDb {
+  ensureDirs();
+  if (!fs.existsSync(AUTH_FILE)) {
+    const initial: AuthDb = {
+      superAdminHash: null,
+      accessCodes: [],
+      auditLogs: [],
+    };
+    fs.writeFileSync(AUTH_FILE, JSON.stringify(initial, null, 2), 'utf-8');
+    return initial;
+  }
+  try {
+    const raw = fs.readFileSync(AUTH_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as AuthDb;
+    return {
+      superAdminHash: parsed.superAdminHash ?? null,
+      accessCodes: Array.isArray(parsed.accessCodes) ? parsed.accessCodes : [],
+      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+    };
+  } catch {
+    return { superAdminHash: null, accessCodes: [], auditLogs: [] };
+  }
+}
+
+function writeAuthDb(authDb: AuthDb) {
+  ensureDirs();
+  fs.writeFileSync(AUTH_FILE, JSON.stringify(authDb, null, 2), 'utf-8');
+}
+
+function appendAuditLog(
+  authDb: AuthDb,
+  actor: string,
+  action: string,
+  detail: string,
+  status: 'info' | 'warning' | 'success' = 'info'
+) {
+  const entry: AuditLogEntry = {
+    id: `log-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    timestamp: new Date().toISOString(),
+    actor,
+    action,
+    detail,
+    status,
+  };
+  authDb.auditLogs = [entry, ...authDb.auditLogs].slice(0, 100);
+}
+
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + 5 * 60 * 1000 });
+    return true;
+  }
+  if (entry.count >= 10) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function clearRateLimit(key: string) {
+  loginAttempts.delete(key);
+}
+
+function getEnvPasscode(): string {
+  return (process.env.ADMIN_PASSCODE || '').trim();
+}
+
+function sanitizeAccessCodes(codes: StoredAccessCode[]): AccessCodeSummary[] {
+  return codes.map(({ pinHash: _omit, ...rest }) => rest);
+}
+
+type AppLang = 'am' | 'en';
+
+function getReqLang(req: Request): AppLang {
+  const headerVal = req.headers['x-lang'];
+  const headerLang = Array.isArray(headerVal) ? headerVal[0] : headerVal;
+  const bodyLang =
+    req.body && typeof req.body === 'object' && 'lang' in req.body
+      ? (req.body as { lang?: unknown }).lang
+      : undefined;
+  const raw = typeof headerLang === 'string' ? headerLang : typeof bodyLang === 'string' ? bodyLang : '';
+  return raw.toLowerCase().startsWith('en') ? 'en' : 'am';
+}
+
+function msg(lang: AppLang, am: string, en: string): string {
+  return lang === 'en' ? en : am;
+}
+
+function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const lang = getReqLang(req);
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    res.status(401).json({
+      error: msg(lang, 'መግቢያ ሚስጢር ቁጥር ያስፈልጋል።', 'Authentication token is required.'),
+    });
+    return;
+  }
+  const token = authHeader.slice(7).trim();
+  const session = verifySessionToken(token);
+  if (!session) {
+    res.status(401).json({
+      error: msg(lang, 'የመግቢያ ጊዜው አብቅቷል ወይም ትክክል አይደለም።', 'Session expired or invalid.'),
+    });
+    return;
+  }
+  req.authSession = session;
+  next();
+}
+
+function requireSuperAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const lang = getReqLang(req);
+  if (!req.authSession || req.authSession.role !== 'super_admin') {
+    res.status(403).json({
+      error: msg(
+        lang,
+        'ይህ ክፍል ለሁሉ ተቆጣጣሪ አድሚን ብቻ የተፈቀደ ነው።',
+        'This section is restricted to Super Admin only.'
+      ),
+    });
+    return;
+  }
+  next();
+}
+
+// Merge only fellowship-owned records when a fellowship-scoped user submits data
+function mergeScopedFellowshipData(
+  current: MissionStoreData,
+  incoming: MissionStoreData,
+  fellowshipId: string
+): MissionStoreData {
+  const updatedFellowship = incoming.fellowships.find((f) => f.id === fellowshipId);
+  const fellowships = updatedFellowship
+    ? current.fellowships.map((f) => (f.id === fellowshipId ? updatedFellowship : f))
+    : current.fellowships;
+
+  const otherMissionaries = current.missionaries.filter(
+    (m) => m.sendingFellowshipId !== fellowshipId
+  );
+  const scopedMissionaries = incoming.missionaries.filter(
+    (m) => m.sendingFellowshipId === fellowshipId
+  );
+  const missionaries = [...otherMissionaries, ...scopedMissionaries];
+  const scopedMissionaryIds = new Set(scopedMissionaries.map((m) => m.id));
+
+  const otherReports = current.reports.filter(
+    (r) => !scopedMissionaryIds.has(r.missionaryId)
+  );
+  const scopedReports = incoming.reports.filter((r) =>
+    scopedMissionaryIds.has(r.missionaryId)
+  );
+  const reports = [...otherReports, ...scopedReports];
+
+  const otherStations = current.plantingStations.filter(
+    (s) => s.fellowshipId !== fellowshipId
+  );
+  const scopedStations = incoming.plantingStations.filter(
+    (s) => s.fellowshipId === fellowshipId
+  );
+  const plantingStations = [...otherStations, ...scopedStations];
+
+  const availableYears = Array.from(
+    new Set([...current.availableYears, ...(incoming.availableYears || [])])
+  );
+
+  return {
+    ...current,
+    availableYears,
+    fellowships,
+    missionaries,
+    reports,
+    plantingStations,
+    lastUpdated: new Date().toISOString(),
+  };
+}
+
+async function startServer() {
+  const app = express();
+  const httpServer = http.createServer(app);
+  const PORT = 3000;
+
+  app.set('trust proxy', true);
+  app.use(express.json({ limit: '5mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  });
+
+  app.get('/api/auth/status', (_req, res) => {
+    const envPin = getEnvPasscode();
+    const authDb = readAuthDb();
+    const hasConfiguredAdmin = Boolean(envPin) || Boolean(authDb.superAdminHash);
+    res.json({
+      needsInitialSetup: !hasConfiguredAdmin,
+      usingEnvPasscode: Boolean(envPin),
+    });
+  });
+
+  // Public read-only list of Fellowship IDs & names for the Fellowship login selector
+  app.get('/api/auth/fellowships', (_req, res) => {
+    const data = readDb();
+    res.json({
+      fellowships: data.fellowships.map((f) => ({
+        id: f.id,
+        name: f.name,
+        zoneArea: f.zoneArea,
+      })),
+    });
+  });
+
+  app.post('/api/auth/setup', (req, res) => {
+    const lang = getReqLang(req);
+    const envPin = getEnvPasscode();
+    const authDb = readAuthDb();
+    if (envPin || authDb.superAdminHash) {
+      res.status(409).json({
+        error: msg(lang, 'የአድሚን ሚስጢር ቁጥር አስቀድሞ ተዘጋጅቷል።', 'Admin PIN has already been configured.'),
+      });
+      return;
+    }
+
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    if (pin.length < 4 || pin.length > 32) {
+      res.status(400).json({
+        error: msg(
+          lang,
+          'ሚስጢር ቁጥሩ ከ4 እስከ 32 ቁምፊ መሆን አለበት።',
+          'PIN must be between 4 and 32 characters.'
+        ),
+      });
+      return;
+    }
+
+    authDb.superAdminHash = hashPin(pin);
+    appendAuditLog(
+      authDb,
+      'መጋቢ ደስታ ደኤ',
+      'የመጀመሪያ አድሚን ሚስጢር ቁጥር ተዘጋጀ',
+      'የዋና አድሚን ሚስጢር ቁጥር በደህንነት ተመዝግቧል።',
+      'success'
+    );
+    writeAuthDb(authDb);
+
+    const session: AuthSession = {
+      userId: 'super-admin',
+      label: 'መጋቢ ደስታ ደኤ (የዋና አድሚን)',
+      role: 'super_admin',
+      portalType: 'super_admin',
+      allowedSections: ALL_SECTIONS,
+      expiresAt: Date.now() + SESSION_TTL_MS,
+    };
+    const token = signSessionToken(session);
+    res.json({ token, session });
+  });
+
+  app.post('/api/auth/login', (req, res) => {
+    const lang = getReqLang(req);
+    const ipKey = req.ip || 'client';
+    if (!checkRateLimit(ipKey)) {
+      res.status(429).json({
+        error: msg(
+          lang,
+          'ብዙ የተሳሳቱ ሙከራዎች ተደርገዋል። እባክዎ ከ5 ደቂቃ በኋላ እንደገና ይሞክሩ።',
+          'Too many failed attempts. Please try again in 5 minutes.'
+        ),
+      });
+      return;
+    }
+
+    const rawPortal = req.body?.portal;
+    const portal: LoginPortalType =
+      rawPortal === 'zone' || rawPortal === 'fellowship' || rawPortal === 'super_admin'
+        ? rawPortal
+        : 'super_admin';
+    const requestedFellowshipId =
+      typeof req.body?.fellowshipId === 'string' && req.body.fellowshipId.trim()
+        ? req.body.fellowshipId.trim()
+        : undefined;
+
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    if (!pin) {
+      res.status(400).json({
+        error: msg(lang, 'እባክዎ የሚስጢር ቁጥር ያስገቡ።', 'Please enter a PIN.'),
+      });
+      return;
+    }
+
+    const envPin = getEnvPasscode();
+    const authDb = readAuthDb();
+
+    // 1. SUPER ADMIN PORTAL (የዋና አድሚን)
+    if (portal === 'super_admin') {
+      const isMasterAdmin = envPin
+        ? constantTimeStringMatch(pin, envPin)
+        : authDb.superAdminHash
+          ? verifyPinHash(pin, authDb.superAdminHash)
+          : false;
+
+      if (isMasterAdmin) {
+        clearRateLimit(ipKey);
+        const session: AuthSession = {
+          userId: 'super-admin',
+          label: 'መጋቢ ደስታ ደኤ (የዋና አድሚን)',
+          role: 'super_admin',
+          portalType: 'super_admin',
+          allowedSections: ALL_SECTIONS,
+          expiresAt: Date.now() + SESSION_TTL_MS,
+        };
+        appendAuditLog(
+          authDb,
+          session.label,
+          'ወደ ስርዓቱ ገብተዋል (የዋና አድሚን)',
+          'በዋና አድሚን ሚስጢር ቁጥር ተረጋግጧል።',
+          'success'
+        );
+        writeAuthDb(authDb);
+        res.json({ token: signSessionToken(session), session });
+        return;
+      }
+
+      for (const code of authDb.accessCodes) {
+        const isSuperAdminCode =
+          code.portalType === 'super_admin' || code.role === 'super_admin';
+        if (code.active && isSuperAdminCode && verifyPinHash(pin, code.pinHash)) {
+          clearRateLimit(ipKey);
+          code.lastUsedAt = new Date().toISOString();
+          const session: AuthSession = {
+            userId: code.id,
+            label: code.label,
+            role: 'super_admin',
+            portalType: 'super_admin',
+            allowedSections: ALL_SECTIONS,
+            expiresAt: Date.now() + SESSION_TTL_MS,
+          };
+          appendAuditLog(
+            authDb,
+            code.label,
+            'ወደ ስርዓቱ ገብተዋል (የዋና አድሚን)',
+            'በአድሚን ተጨማሪ ሚስጢር ቁጥር ተረጋግጧል።',
+            'success'
+          );
+          writeAuthDb(authDb);
+          res.json({ token: signSessionToken(session), session });
+          return;
+        }
+      }
+
+      appendAuditLog(
+        authDb,
+        'ያልተረጋገጠ ሙከራ (የዋና አድሚን)',
+        'የተሳሳተ ሚስጢር ቁጥር ሙከራ',
+        'ለዋና አድሚን መግቢያ ትክክል ያልሆነ ሚስጢር ቁጥር ገብቷል።',
+        'warning'
+      );
+      writeAuthDb(authDb);
+      res.status(401).json({
+        error: msg(
+          lang,
+          'ያስገቡት የሚስጢር ቁጥር ለዋና አድሚን መግቢያ ትክክል አይደለም።',
+          'The PIN entered is incorrect for Super Admin.'
+        ),
+      });
+      return;
+    }
+
+    // 2. SOUTHWEST ZONE PORTAL (ደቡብ ምዕራብ ቀጠና)
+    if (portal === 'zone') {
+      const zoneCodes = authDb.accessCodes.filter(
+        (c) =>
+          c.active &&
+          (c.portalType === 'zone' ||
+            (!c.portalType && !c.fellowshipId && c.role !== 'super_admin'))
+      );
+
+      for (const code of zoneCodes) {
+        if (verifyPinHash(pin, code.pinHash)) {
+          clearRateLimit(ipKey);
+          code.lastUsedAt = new Date().toISOString();
+          const safeSections = code.allowedSections.filter((s) => s !== 'superadmin');
+          const session: AuthSession = {
+            userId: code.id,
+            label: code.label,
+            role: code.role === 'super_admin' ? 'coordinator' : code.role,
+            portalType: 'zone',
+            allowedSections:
+              safeSections.length > 0 ? safeSections : ZONE_DEFAULT_SECTIONS,
+            expiresAt: Date.now() + SESSION_TTL_MS,
+          };
+          appendAuditLog(
+            authDb,
+            code.label,
+            'ወደ ስርዓቱ ገብተዋል (ደቡብ ምዕራብ ቀጠና)',
+            `የቀጠና መግቢያ (${code.label})`,
+            'info'
+          );
+          writeAuthDb(authDb);
+          res.json({ token: signSessionToken(session), session });
+          return;
+        }
+      }
+
+      appendAuditLog(
+        authDb,
+        'ያልተረጋገጠ ሙከራ (ደቡብ ምዕራብ ቀጠና)',
+        'የቀጠና መግቢያ ሙከራ አልተሳካም',
+        'የተሳሳተ ወይም ያልተፈጠረ የቀጠና ሚስጢር ቁጥር።',
+        'warning'
+      );
+      writeAuthDb(authDb);
+      res.status(401).json({
+        error:
+          zoneCodes.length === 0
+            ? msg(
+                lang,
+                'ለደቡብ ምዕራብ ቀጠና መግቢያ ገና ሚስጢር ቁጥር አልተፈጠረም። እባክዎ በዋና አድሚን ገብተው የቀጠና ሚስጢር ቁጥር ይፍጠሩ።',
+                'No Southwest Zone PIN has been created yet. Please sign in as Super Admin to create a Zone PIN.'
+              )
+            : msg(
+                lang,
+                'ያስገቡት የሚስጢር ቁጥር ለደቡብ ምዕራብ ቀጠና መግቢያ ትክክል አይደለም።',
+                'The PIN entered is incorrect for Southwest Zone.'
+              ),
+      });
+      return;
+    }
+
+    // 3. FELLOWSHIPS PORTAL (ሕብረቶች) — each fellowship enters only with its own PIN
+    if (!requestedFellowshipId) {
+      res.status(400).json({
+        error: msg(lang, 'እባክዎ መጀመሪያ ሕብረትዎን ይምረጡ።', 'Please select your fellowship first.'),
+      });
+      return;
+    }
+
+    const candidateCodes = authDb.accessCodes.filter(
+      (c) =>
+        c.active &&
+        (c.portalType === 'fellowship' || Boolean(c.fellowshipId)) &&
+        c.fellowshipId === requestedFellowshipId
+    );
+
+    for (const code of candidateCodes) {
+      if (verifyPinHash(pin, code.pinHash)) {
+        clearRateLimit(ipKey);
+        code.lastUsedAt = new Date().toISOString();
+        const session: AuthSession = {
+          userId: code.id,
+          label: code.label,
+          role: 'coordinator',
+          portalType: 'fellowship',
+          allowedSections: ['fellowships'],
+          fellowshipId: code.fellowshipId || requestedFellowshipId,
+          expiresAt: Date.now() + SESSION_TTL_MS,
+        };
+        appendAuditLog(
+          authDb,
+          code.label,
+          'ወደ ስርዓቱ ገብተዋል (ሕብረቶች)',
+          `የሕብረት መግቢያ (${code.fellowshipId || requestedFellowshipId || ''})`,
+          'info'
+        );
+        writeAuthDb(authDb);
+        res.json({ token: signSessionToken(session), session });
+        return;
+      }
+    }
+
+    appendAuditLog(
+      authDb,
+      'ያልተረጋገጠ ሙከራ (ሕብረቶች)',
+      'የሕብረት መግቢያ ሙከራ አልተሳካም',
+      requestedFellowshipId
+        ? `ሕብረት: ${requestedFellowshipId}`
+        : 'የተሳሳተ የሕብረት ሚስጢር ቁጥር።',
+      'warning'
+    );
+    writeAuthDb(authDb);
+    res.status(401).json({
+      error:
+        candidateCodes.length === 0
+          ? msg(
+              lang,
+              'ለዚህ ሕብረት መግቢያ ሚስጢር ቁጥር ገና አልተፈጠረም። እባክዎ ዋና አድሚን እንዲፈጥርልዎ ይጠይቁ።',
+              'No PIN has been created for this fellowship yet. Please ask Super Admin to create one.'
+            )
+          : msg(
+              lang,
+              'ያስገቡት የሚስጢር ቁጥር ለተመረጠው ሕብረት ትክክል አይደለም።',
+              'The PIN entered is incorrect for the selected fellowship.'
+            ),
+    });
+  });
+
+  app.get('/api/auth/session', requireAuth, (req: AuthenticatedRequest, res) => {
+    res.json({ session: req.authSession });
+  });
+
+  app.get('/api/mission-data', requireAuth, (_req, res) => {
+    const data = readDb();
+    res.json(data);
+  });
+
+  app.post('/api/chat', requireAuth, async (req: AuthenticatedRequest, res) => {
+    const lang = getReqLang(req);
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message) {
+      res.status(400).json({
+        error: msg(lang, 'እባክዎ መልዕክት ይጻፉ።', 'Please enter a message.'),
+      });
+      return;
+    }
+    if (message.length > 4000) {
+      res.status(400).json({
+        error: msg(
+          lang,
+          'መልዕክቱ በጣም ረጅም ነው (ከ4000 ቁምፊ መብለጥ የለበትም)።',
+          'Message is too long (maximum 4000 characters).'
+        ),
+      });
+      return;
+    }
+
+    const rawRole = req.body?.rolePreset;
+    const rolePreset: ChatRolePreset =
+      rawRole === 'finance' || rawRole === 'quick' || rawRole === 'strategy'
+        ? rawRole
+        : 'strategy';
+
+    const history: ChatTurnInput[] = Array.isArray(req.body?.history)
+      ? req.body.history
+      : [];
+
+    const rawCtx = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {};
+    const context: ChatContextInput = {
+      activeSection: typeof rawCtx.activeSection === 'string' ? rawCtx.activeSection : 'overview',
+      selectedYear: typeof rawCtx.selectedYear === 'string' ? rawCtx.selectedYear : undefined,
+      focusedFellowshipId:
+        typeof rawCtx.focusedFellowshipId === 'string' ? rawCtx.focusedFellowshipId : null,
+      focusedMissionaryId:
+        typeof rawCtx.focusedMissionaryId === 'string' ? rawCtx.focusedMissionaryId : null,
+      lang: rawCtx.lang === 'en' ? 'en' : lang,
+    };
+
+    try {
+      const missionData = readDb();
+      const result = await runMissionGeminiChat({
+        message,
+        history,
+        rolePreset,
+        context,
+        missionData,
+        session: req.authSession!,
+      });
+      res.json(result);
+    } catch (err) {
+      if (err instanceof GeminiRouteError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      res.status(500).json({
+        error: msg(
+          lang,
+          'ያልተጠበቀ የAI ውይይት ስህተት ተከስቷል።',
+          'An unexpected error occurred in the AI chat service.'
+        ),
+      });
+    }
+  });
+
+  app.put('/api/mission-data', requireAuth, (req: AuthenticatedRequest, res) => {
+    const lang = getReqLang(req);
+    const payload = req.body as MissionStoreData;
+    if (!payload || typeof payload !== 'object' || !Array.isArray(payload.fellowships)) {
+      res.status(400).json({
+        error: msg(lang, 'ትክክለኛ ያልሆነ የሚሽን መረጃ ቀርቧል።', 'Invalid mission store payload.'),
+      });
+      return;
+    }
+
+    const session = req.authSession!;
+    let updated: MissionStoreData;
+    if (session.role !== 'super_admin' && session.fellowshipId) {
+      const current = readDb();
+      updated = mergeScopedFellowshipData(current, payload, session.fellowshipId);
+    } else {
+      updated = {
+        ...payload,
+        lastUpdated: new Date().toISOString(),
+      };
+    }
+
+    writeDb(updated);
+    const authDb = readAuthDb();
+    appendAuditLog(
+      authDb,
+      session.label || 'ተጠቃሚ',
+      'የሚሽን መረጃ ተዘምኗል',
+      session.fellowshipId
+        ? `የሕብረት መረጃ (${session.fellowshipId}) ተቀምጧል።`
+        : 'የሕብረቶች፣ የሚሽነሪዎች ወይም የሪፖርት መረጃ ተቀምጧል።',
+      'info'
+    );
+    writeAuthDb(authDb);
+    res.json(updated);
+  });
+
+  app.post(
+    '/api/mission-data/reset',
+    requireAuth,
+    requireSuperAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const fresh = {
+        ...INITIAL_MISSION_DATA,
+        lastUpdated: new Date().toISOString(),
+      };
+      writeDb(fresh);
+      const authDb = readAuthDb();
+      appendAuditLog(
+        authDb,
+        req.authSession?.label || 'አድሚን',
+        'መረጃ ወደ መነሻ ተመልሷል',
+        'ሙሉ ዳታቤዝ ወደ መጀመሪያው መነሻ መረጃ ተመልሷል።',
+        'warning'
+      );
+      writeAuthDb(authDb);
+      res.json(fresh);
+    }
+  );
+
+  app.get(
+    '/api/admin/overview',
+    requireAuth,
+    requireSuperAdmin,
+    (_req, res) => {
+      const authDb = readAuthDb();
+      const envPin = getEnvPasscode();
+      res.json({
+        usingEnvPasscode: Boolean(envPin),
+        accessCodes: sanitizeAccessCodes(authDb.accessCodes),
+        auditLogs: authDb.auditLogs,
+      });
+    }
+  );
+
+  app.post(
+    '/api/admin/change-master-pin',
+    requireAuth,
+    requireSuperAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const lang = getReqLang(req);
+      const envPin = getEnvPasscode();
+      if (envPin) {
+        res.status(400).json({
+          error: msg(
+            lang,
+            'ዋናው ሚስጢር ቁጥር በ ADMIN_PASSCODE የአካባቢ ቅንብር (Secrets) ስለተቆለፈ ከዚያ መቀየር አለበት።',
+            'Master PIN is locked by the ADMIN_PASSCODE environment secret and must be changed there.'
+          ),
+        });
+        return;
+      }
+      const currentPin = typeof req.body?.currentPin === 'string' ? req.body.currentPin.trim() : '';
+      const newPin = typeof req.body?.newPin === 'string' ? req.body.newPin.trim() : '';
+
+      if (newPin.length < 4 || newPin.length > 32) {
+        res.status(400).json({
+          error: msg(
+            lang,
+            'አዲሱ ሚስጢር ቁጥር ከ4 እስከ 32 ቁምፊ መሆን አለበት።',
+            'New PIN must be between 4 and 32 characters.'
+          ),
+        });
+        return;
+      }
+
+      const authDb = readAuthDb();
+      if (!authDb.superAdminHash || !verifyPinHash(currentPin, authDb.superAdminHash)) {
+        res.status(403).json({
+          error: msg(lang, 'የአሁኑ ሚስጢር ቁጥር ትክክል አይደለም።', 'Current PIN is incorrect.'),
+        });
+        return;
+      }
+
+      authDb.superAdminHash = hashPin(newPin);
+      appendAuditLog(
+        authDb,
+        req.authSession?.label || 'አድሚን',
+        'ዋናው የአድሚን ሚስጢር ቁጥር ተቀይሯል',
+        'የሁሉ ተቆጣጣሪ አድሚን መግቢያ ሚስጢር ቁጥር በደህንነት ታድሷል።',
+        'success'
+      );
+      writeAuthDb(authDb);
+      res.json({ ok: true });
+    }
+  );
+
+  app.post(
+    '/api/admin/access-codes',
+    requireAuth,
+    requireSuperAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const lang = getReqLang(req);
+      const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+      const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+      const fellowshipId =
+        typeof req.body?.fellowshipId === 'string' && req.body.fellowshipId.trim()
+          ? req.body.fellowshipId.trim()
+          : undefined;
+      const requestedPortal = req.body?.portalType;
+      const portalType: LoginPortalType =
+        requestedPortal === 'super_admin' ||
+        requestedPortal === 'zone' ||
+        requestedPortal === 'fellowship'
+          ? requestedPortal
+          : fellowshipId
+            ? 'fellowship'
+            : req.body?.role === 'super_admin'
+              ? 'super_admin'
+              : 'zone';
+      const role: UserRole =
+        portalType === 'super_admin'
+          ? 'super_admin'
+          : req.body?.role === 'reporter'
+            ? 'reporter'
+            : 'coordinator';
+      const rawSections = Array.isArray(req.body?.allowedSections)
+        ? req.body.allowedSections
+        : portalType === 'fellowship'
+          ? ['fellowships']
+          : portalType === 'super_admin'
+            ? ALL_SECTIONS
+            : ZONE_DEFAULT_SECTIONS;
+      const allowedSections = rawSections.filter(
+        (s: unknown): s is NavSection =>
+          typeof s === 'string' &&
+          ALL_SECTIONS.includes(s as NavSection) &&
+          (portalType === 'super_admin' || s !== 'superadmin')
+      );
+
+      if (!label) {
+        res.status(400).json({
+          error: msg(
+            lang,
+            'የተጠቃሚ ወይም የሕብረት ስም ያስገቡ።',
+            'Please enter a user or fellowship label.'
+          ),
+        });
+        return;
+      }
+      if (portalType === 'fellowship' && !fellowshipId) {
+        res.status(400).json({
+          error: msg(lang, 'እባክዎ ሕብረት ይምረጡ።', 'Please select a fellowship.'),
+        });
+        return;
+      }
+      if (pin.length < 4 || pin.length > 32) {
+        res.status(400).json({
+          error: msg(
+            lang,
+            'ሚስጢር ቁጥሩ ከ4 እስከ 32 ቁምፊ መሆን አለበት።',
+            'PIN must be between 4 and 32 characters.'
+          ),
+        });
+        return;
+      }
+
+      const authDb = readAuthDb();
+      const created: StoredAccessCode = {
+        id: `code-${Date.now()}`,
+        label,
+        role,
+        portalType,
+        fellowshipId: portalType === 'fellowship' ? fellowshipId : undefined,
+        allowedSections:
+          portalType === 'super_admin'
+            ? ALL_SECTIONS
+            : portalType === 'fellowship'
+              ? ['fellowships']
+              : allowedSections.length > 0
+                ? allowedSections
+                : ZONE_DEFAULT_SECTIONS,
+        active: true,
+        createdAt: new Date().toISOString(),
+        pinHash: hashPin(pin),
+      };
+      authDb.accessCodes.unshift(created);
+      appendAuditLog(
+        authDb,
+        req.authSession?.label || 'አድሚን',
+        'አዲስ መግቢያ ሚስጢር ቁጥር ተፈጠረ',
+        portalType === 'fellowship'
+          ? `${label} (የሕብረቶች መግቢያ)`
+          : portalType === 'zone'
+            ? `${label} (ደቡብ ምዕራብ ቀጠና መግቢያ)`
+            : `${label} (የዋና አድሚን መግቢያ)`,
+        'success'
+      );
+      writeAuthDb(authDb);
+      res.json({
+        accessCodes: sanitizeAccessCodes(authDb.accessCodes),
+        auditLogs: authDb.auditLogs,
+      });
+    }
+  );
+
+  app.put(
+    '/api/admin/access-codes/:id',
+    requireAuth,
+    requireSuperAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const lang = getReqLang(req);
+      const id = String(req.params.id || '');
+      const authDb = readAuthDb();
+      const target = authDb.accessCodes.find((c) => c.id === id);
+      if (!target) {
+        res.status(404).json({
+          error: msg(lang, 'የተጠየቀው ሚስጢር ቁጥር አልተገኘም።', 'Requested access code was not found.'),
+        });
+        return;
+      }
+
+      if (typeof req.body?.active === 'boolean') {
+        target.active = req.body.active;
+      }
+      if (typeof req.body?.label === 'string' && req.body.label.trim()) {
+        target.label = req.body.label.trim();
+      }
+      if (
+        req.body?.portalType === 'super_admin' ||
+        req.body?.portalType === 'zone' ||
+        req.body?.portalType === 'fellowship'
+      ) {
+        target.portalType = req.body.portalType;
+      }
+      if ('fellowshipId' in (req.body || {})) {
+        target.fellowshipId =
+          typeof req.body.fellowshipId === 'string' && req.body.fellowshipId.trim()
+            ? req.body.fellowshipId.trim()
+            : undefined;
+      }
+      if (
+        req.body?.role === 'super_admin' ||
+        req.body?.role === 'coordinator' ||
+        req.body?.role === 'reporter'
+      ) {
+        target.role = req.body.role;
+      }
+      if (Array.isArray(req.body?.allowedSections)) {
+        const filtered: NavSection[] = req.body.allowedSections.filter(
+          (s: unknown): s is NavSection =>
+            typeof s === 'string' && ALL_SECTIONS.includes(s as NavSection)
+        );
+        if (filtered.length > 0) {
+          target.allowedSections =
+            target.role === 'super_admin'
+              ? ALL_SECTIONS
+              : filtered.filter((s) => s !== 'superadmin');
+        }
+      }
+      if (typeof req.body?.newPin === 'string' && req.body.newPin.trim()) {
+        const newPin = req.body.newPin.trim();
+        if (newPin.length < 4 || newPin.length > 32) {
+          res.status(400).json({
+            error: msg(
+              lang,
+              'ሚስጢር ቁጥሩ ከ4 እስከ 32 ቁምፊ መሆን አለበት።',
+              'PIN must be between 4 and 32 characters.'
+            ),
+          });
+          return;
+        }
+        target.pinHash = hashPin(newPin);
+      }
+
+      appendAuditLog(
+        authDb,
+        req.authSession?.label || 'አድሚን',
+        'የተጠቃሚ ሚስጢር ቁጥር ተሻሽሏል',
+        `${target.label} (${target.active ? 'ንቁ' : 'ታግዷል'})`,
+        'info'
+      );
+      writeAuthDb(authDb);
+      res.json({
+        accessCodes: sanitizeAccessCodes(authDb.accessCodes),
+        auditLogs: authDb.auditLogs,
+      });
+    }
+  );
+
+  app.delete(
+    '/api/admin/access-codes/:id',
+    requireAuth,
+    requireSuperAdmin,
+    (req: AuthenticatedRequest, res) => {
+      const lang = getReqLang(req);
+      const id = String(req.params.id || '');
+      const authDb = readAuthDb();
+      const target = authDb.accessCodes.find((c) => c.id === id);
+      if (!target) {
+        res.status(404).json({ error: msg(lang, 'አልተገኘም።', 'Access code not found.') });
+        return;
+      }
+      authDb.accessCodes = authDb.accessCodes.filter((c) => c.id !== id);
+      appendAuditLog(
+        authDb,
+        req.authSession?.label || 'አድሚን',
+        'መግቢያ ሚስጢር ቁጥር ተሰርዟል',
+        target.label,
+        'warning'
+      );
+      writeAuthDb(authDb);
+      res.json({
+        accessCodes: sanitizeAccessCodes(authDb.accessCodes),
+        auditLogs: authDb.auditLogs,
+      });
+    }
+  );
+
+  if (process.env.NODE_ENV !== 'production') {
+    const allowedHosts = ['.run.app', 'localhost', '127.0.0.1'];
+    if (process.env.APP_URL) {
+      try {
+        allowedHosts.push(new URL(process.env.APP_URL).hostname);
+      } catch {
+        // Ignore invalid APP_URL
+      }
+    }
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        allowedHosts,
+        ws: { server: httpServer },
+        hmr: process.env.DISABLE_HMR !== 'true',
+        forwardConsole: false,
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`Mission Department server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();
