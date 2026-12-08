@@ -30,8 +30,28 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'mission-db.json');
 const AUTH_FILE = path.join(DATA_DIR, 'auth-db.json');
+const SESSION_SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+function loadOrCreateSessionSecret(): string {
+  const envSecret = (process.env.SESSION_SECRET || '').trim();
+  if (envSecret) return envSecret;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      const saved = fs.readFileSync(SESSION_SECRET_FILE, 'utf-8').trim();
+      if (saved.length >= 32) return saved;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(SESSION_SECRET_FILE, generated, { encoding: 'utf-8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = loadOrCreateSessionSecret();
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
 
 const ALL_SECTIONS: NavSection[] = [
@@ -199,22 +219,46 @@ function appendAuditLog(
 
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-function checkRateLimit(key: string): boolean {
+function isRateLimited(key: string): boolean {
   const now = Date.now();
   const entry = loginAttempts.get(key);
   if (!entry || now > entry.resetAt) {
-    loginAttempts.set(key, { count: 1, resetAt: now + 5 * 60 * 1000 });
-    return true;
-  }
-  if (entry.count >= 10) {
     return false;
   }
+  return entry.count >= 25;
+}
+
+function recordFailedLogin(key: string) {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + 3 * 60 * 1000 });
+    return;
+  }
   entry.count += 1;
-  return true;
 }
 
 function clearRateLimit(key: string) {
   loginAttempts.delete(key);
+}
+
+function normalizePinInput(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const ethiopicDigits: Record<string, string> = {
+    '፩': '1',
+    '፪': '2',
+    '፫': '3',
+    '፬': '4',
+    '፭': '5',
+    '፮': '6',
+    '፯': '7',
+    '፰': '8',
+    '፱': '9',
+  };
+  return raw
+    .trim()
+    .replace(/[፩-፱]/g, (ch) => ethiopicDigits[ch] || ch)
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 }
 
 function getEnvPasscode(): string {
@@ -396,6 +440,11 @@ async function startServer() {
 
   app.set('trust proxy', true);
   app.use(express.json({ limit: '5mb' }));
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -470,18 +519,6 @@ async function startServer() {
 
   app.post('/api/auth/login', (req, res) => {
     const lang = getReqLang(req);
-    const ipKey = req.ip || 'client';
-    if (!checkRateLimit(ipKey)) {
-      res.status(429).json({
-        error: msg(
-          lang,
-          'ብዙ የተሳሳቱ ሙከራዎች ተደርገዋል። እባክዎ ከ5 ደቂቃ በኋላ እንደገና ይሞክሩ።',
-          'Too many failed attempts. Please try again in 5 minutes.'
-        ),
-      });
-      return;
-    }
-
     const rawPortal = req.body?.portal;
     const portal: LoginPortalType =
       rawPortal === 'zone' || rawPortal === 'fellowship' || rawPortal === 'super_admin'
@@ -492,7 +529,19 @@ async function startServer() {
         ? req.body.fellowshipId.trim()
         : undefined;
 
-    const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+    const rateKey = `${req.ip || 'client'}:${portal}:${requestedFellowshipId || ''}`;
+    if (isRateLimited(rateKey)) {
+      res.status(429).json({
+        error: msg(
+          lang,
+          'ብዙ የተሳሳቱ ሙከራዎች ተደርገዋል። እባክዎ ከ3 ደቂቃ በኋላ እንደገና ይሞክሩ።',
+          'Too many failed attempts. Please try again in 3 minutes.'
+        ),
+      });
+      return;
+    }
+
+    const pin = normalizePinInput(req.body?.pin);
     if (!pin) {
       res.status(400).json({
         error: msg(lang, 'እባክዎ የሚስጢር ቁጥር ያስገቡ።', 'Please enter a PIN.'),
@@ -512,7 +561,7 @@ async function startServer() {
           : false;
 
       if (isMasterAdmin) {
-        clearRateLimit(ipKey);
+        clearRateLimit(rateKey);
         const session: AuthSession = {
           userId: 'super-admin',
           label: 'መጋቢ ደስታ ደኤ (የዋና አድሚን)',
@@ -537,7 +586,7 @@ async function startServer() {
         const isSuperAdminCode =
           code.portalType === 'super_admin' || code.role === 'super_admin';
         if (code.active && isSuperAdminCode && verifyPinHash(pin, code.pinHash)) {
-          clearRateLimit(ipKey);
+          clearRateLimit(rateKey);
           code.lastUsedAt = new Date().toISOString();
           const session: AuthSession = {
             userId: code.id,
@@ -560,6 +609,7 @@ async function startServer() {
         }
       }
 
+      recordFailedLogin(rateKey);
       appendAuditLog(
         authDb,
         'ያልተረጋገጠ ሙከራ (የዋና አድሚን)',
@@ -589,7 +639,7 @@ async function startServer() {
 
       for (const code of zoneCodes) {
         if (verifyPinHash(pin, code.pinHash)) {
-          clearRateLimit(ipKey);
+          clearRateLimit(rateKey);
           code.lastUsedAt = new Date().toISOString();
           const safeSections = code.allowedSections.filter((s) => s !== 'superadmin');
           const session: AuthSession = {
@@ -614,6 +664,7 @@ async function startServer() {
         }
       }
 
+      recordFailedLogin(rateKey);
       appendAuditLog(
         authDb,
         'ያልተረጋገጠ ሙከራ (ደቡብ ምዕራብ ቀጠና)',
@@ -656,7 +707,7 @@ async function startServer() {
 
     for (const code of candidateCodes) {
       if (verifyPinHash(pin, code.pinHash)) {
-        clearRateLimit(ipKey);
+        clearRateLimit(rateKey);
         code.lastUsedAt = new Date().toISOString();
         const session: AuthSession = {
           userId: code.id,
@@ -680,6 +731,7 @@ async function startServer() {
       }
     }
 
+    recordFailedLogin(rateKey);
     appendAuditLog(
       authDb,
       'ያልተረጋገጠ ሙከራ (ሕብረቶች)',
@@ -1207,6 +1259,21 @@ async function startServer() {
       });
     }
   );
+
+  app.use('/api', (err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const lang = getReqLang(req);
+    const status =
+      typeof (err as { status?: unknown })?.status === 'number'
+        ? (err as { status: number }).status
+        : 500;
+    res.status(status).json({
+      error: msg(
+        lang,
+        'የአገልጋይ ጥያቄ ስህተት ተከስቷል። እባክዎ እንደገና ይሞክሩ።',
+        'A server request error occurred. Please try again.'
+      ),
+    });
+  });
 
   if (process.env.NODE_ENV !== 'production') {
     const allowedHosts = ['.run.app', 'localhost', '127.0.0.1'];

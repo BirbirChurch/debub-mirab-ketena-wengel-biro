@@ -60,9 +60,15 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
   useEffect(() => {
     let active = true;
     Promise.all([
-      fetch('/api/auth/status').then((r) => r.json()),
-      fetch('/api/auth/fellowships')
-        .then((r) => r.json())
+      fetch('/api/auth/status', { cache: 'no-store' }).then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      }),
+      fetch('/api/auth/fellowships', { cache: 'no-store' })
+        .then(async (r) => {
+          if (!r.ok) return { fellowships: [] };
+          return r.json();
+        })
         .catch(() => ({ fellowships: [] })),
     ])
       .then(
@@ -74,9 +80,7 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
           setNeedsInitialSetup(Boolean(statusInfo.needsInitialSetup));
           const list = Array.isArray(felInfo.fellowships) ? felInfo.fellowships : [];
           setFellowships(list);
-          if (list.length > 0) {
-            setSelectedFellowshipId(list[0].id);
-          }
+          setSelectedFellowshipId((prev) => prev || (list[0]?.id ?? ''));
         }
       )
       .catch(() => {
@@ -95,7 +99,7 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, []);
 
   const handlePortalSwitch = (nextPortal: LoginPortalType) => {
     setPortal(nextPortal);
@@ -137,9 +141,20 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
         },
         body: JSON.stringify({ pin: pin.trim(), lang }),
       });
-      const body = await res.json();
-      if (!res.ok) {
-        setError(body.error || t(lang, 'ማዘጋጀት አልተቻለም።', 'Setup failed.'));
+      const body = (await res.json().catch(() => ({}))) as {
+        token?: string;
+        session?: AuthSession;
+        error?: string;
+      };
+      if (!res.ok || !body.token || !body.session) {
+        setError(
+          body.error ||
+            t(
+              lang,
+              `ማዘጋጀት አልተቻለም (HTTP ${res.status})።`,
+              `Setup failed (HTTP ${res.status}).`
+            )
+        );
         return;
       }
       onAuthenticated(body.token, body.session);
@@ -166,6 +181,7 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           'X-Lang': lang,
@@ -177,9 +193,20 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
           lang,
         }),
       });
-      const body = await res.json();
-      if (!res.ok) {
-        setError(body.error || t(lang, 'የሚስጢር ቁጥር ስህተት።', 'Invalid PIN.'));
+      const body = (await res.json().catch(() => ({}))) as {
+        token?: string;
+        session?: AuthSession;
+        error?: string;
+      };
+      if (!res.ok || !body.token || !body.session) {
+        setError(
+          body.error ||
+            t(
+              lang,
+              `መግባት አልተቻለም (HTTP ${res.status})። እባክዎ ገጹን አድሰው ይሞክሩ።`,
+              `Sign-in failed (HTTP ${res.status}). Please refresh and try again.`
+            )
+        );
         return;
       }
       onAuthenticated(body.token, body.session);
