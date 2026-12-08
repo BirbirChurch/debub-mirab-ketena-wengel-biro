@@ -16,6 +16,8 @@ import {
   INCOME_GUIDELINES,
   LOCAL_COMMITTEE_STRUCTURE,
   OFFICIAL_FELLOWSHIP_DEPLOYMENTS,
+  THEOLOGICAL_FOUNDATION,
+  UNITY_EXHORTATION,
   ZONE_DEPLOYMENT_TOTALS,
 } from '../src/data/ministryCharterData';
 
@@ -40,17 +42,6 @@ export interface ChatExecutionResult {
   rolePreset: ChatRolePreset;
 }
 
-const LEGACY_STATION_QUARTERS: Record<string, QuarterKey> = {
-  'ps-1': 'Q1',
-  'ps-2': 'Q2',
-  'ps-3': 'Q3',
-  'ps-4': 'Q4',
-  'ps-5': 'Q1',
-  'ps-6': 'Q4',
-  'ps-7': 'Q2',
-  'ps-8': 'Q4',
-};
-
 function getStationQuarter(s: PlantingStation): QuarterKey {
   if (
     s.startedQuarter === 'Q1' ||
@@ -60,7 +51,7 @@ function getStationQuarter(s: PlantingStation): QuarterKey {
   ) {
     return s.startedQuarter;
   }
-  return LEGACY_STATION_QUARTERS[s.id] ?? 'Q1';
+  return 'Q1';
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -106,8 +97,9 @@ function scopeDataForSession(
   rawData: MissionStoreData,
   session: AuthSession
 ): MissionStoreData {
+  const safePlans = Array.isArray(rawData.plans) ? rawData.plans : [];
   if (session.role === 'super_admin' || !session.fellowshipId) {
-    return rawData;
+    return { ...rawData, plans: safePlans };
   }
   const fId = session.fellowshipId;
   const fellowships = rawData.fellowships.filter((f) => f.id === fId);
@@ -115,12 +107,14 @@ function scopeDataForSession(
   const misIds = new Set(missionaries.map((m) => m.id));
   const reports = rawData.reports.filter((r) => misIds.has(r.missionaryId));
   const plantingStations = rawData.plantingStations.filter((s) => s.fellowshipId === fId);
+  const plans = safePlans.filter((p) => p.scopeType === 'fellowship' && p.fellowshipId === fId);
   return {
     ...rawData,
     fellowships,
     missionaries,
     reports,
     plantingStations,
+    plans,
   };
 }
 
@@ -204,7 +198,8 @@ function buildMissionContextSnapshot(
   // Fellowship list
   const fellowshipLines = data.fellowships.map((f) => {
     const misCount = data.missionaries.filter((m) => m.sendingFellowshipId === f.id).length;
-    return `  - ${f.name} (${f.zoneArea}): Churches=[${f.localChurches.join(', ')}] | Members=${sumGender(f.totalMembers)} (Paying=${sumGender(f.activePayingMembers)}) | SentMissionaries=${misCount}`;
+    const areaPart = f.zoneArea ? ` (${f.zoneArea})` : '';
+    return `  - ${f.name}${areaPart}: Churches=[${f.localChurches.join(', ')}] | Members=${sumGender(f.totalMembers)} (Paying=${sumGender(f.activePayingMembers)}) | SentMissionaries=${misCount}`;
   });
 
   // Missionary directory (compact)
@@ -245,22 +240,24 @@ function buildMissionContextSnapshot(
     `Signed-in User: ${session.label} (role=${session.role}, portal=${session.portalType || 'standard'}${session.fellowshipId ? `, scopedFellowshipId=${session.fellowshipId}` : ''})`,
     `Active UI View: section=${activeSection}, selectedYear=${selectedYear}, uiLanguage=${lang}`,
     focusedFellowship
-      ? `Currently Focused Fellowship: ${focusedFellowship.name} (${focusedFellowship.zoneArea}), LocalChurches=${focusedFellowship.localChurches.length}`
+      ? `Currently Focused Fellowship: ${focusedFellowship.name}${focusedFellowship.zoneArea ? ` (${focusedFellowship.zoneArea})` : ''}, LocalChurches=${focusedFellowship.localChurches.length}`
       : '',
     focusedMissionary
       ? `Currently Focused Missionary: ${focusedMissionary.fullName} (${focusedMissionary.category}, ${focusedMissionary.fieldLocation}, Church=${focusedMissionary.sendingChurchName})`
       : '',
     '',
     '--- EKHC & Southwest Zone Heritage & Centennial 5-Year Plan ---',
-    '  - Origins: 1920 E.C. Dr. Thomas Lambie + 11 missionaries; by 1929 E.C. Italian invasion: 15 stations, 92 evangelists, ~100 believers, 53 water-baptized.',
+    '  - Origins: 1920 E.C. Dr. Thomas Lambie + 11 missionaries; by 1929 E.C. Italian invasion: 15 stations, 92 evangelists, ~100 believers, 53 water-baptized; early fathers preached in markets, funerals, weddings, Debo, traditional sites, house-to-house.',
     '  - Self-Supporting Movement: 1984 E.C. Wolaita Zone -> 1988 E.C. adopted by EKHC (>1,300 national evangelists sent).',
     `  - Global Outreach since 1990 E.C.: 36 missionaries deployed globally (Africa 31: ${africaList}; Asia 6: ${asiaList}).`,
-    `  - Southwest Zone founded 1968 E.C. Active Official Workers: ${ZONE_DEPLOYMENT_TOTALS.currentActive} (Local=62, Regional=70, National=41, Missionary=2).`,
+    `  - Southwest Zone founded 1968 E.C. (South Omo, Ale, Gerese Koshale, Derashe Gumayde, Konso Gato & Gidole). Active Official Workers: ${ZONE_DEPLOYMENT_TOTALS.currentActive} (Local=62, Regional=70, National=41, Missionary=2).`,
     `  - Centennial 5-Year Goal: ${ZONE_DEPLOYMENT_TOTALS.fiveYearTarget} (${DEPLOYMENT_AND_FIVE_YEAR_PLAN.map((d) => `${d.label.en}=${d.fiveYearPlan}`).join(', ')}).`,
-    '  - Theology & Roles: Eph 2:8-10, Matt 16:18-19, 1 Cor 9:23, Acts 15:22 (Local=neighboring fellowship, Regional=zone fellowships, National=Head Office, Missionary=outside Ethiopia).',
-    `  - Income Rules (7 sources incl. 10% across admin/women/youth/mercy/dev/children/IGA, gospel holiday 10%, Meskerem 1/Genna/Siklet 10%, monthly Lord's Supper, annual conference): ${INCOME_GUIDELINES.map((g) => g.title.en).join('; ')}`,
+    `  - Exhortation & 1 Cor 9:23: ${UNITY_EXHORTATION.text.am} | ${UNITY_EXHORTATION.verseQuote.am}`,
+    `  - Theology (Eph 2:8-10, Matt 16:18-19): ${THEOLOGICAL_FOUNDATION.callingDescription.en} Servant meaning: ${THEOLOGICAL_FOUNDATION.servantMeaningPoints.map((p) => p.en).join('; ')}. Whom the Church serves: ${THEOLOGICAL_FOUNDATION.whomChurchServesPoints.map((p) => p.en).join('; ')}.`,
+    '  - Acts 15:22 Categories: Local=neighboring fellowship, Regional=zone fellowships, National=Head Office, Missionary=outside Ethiopia.',
+    `  - Income Rules (7 sources incl. 10% across admin/women/youth/metasaseb/dev/children/IGA, gospel holiday 10%, Meskerem 1/Genna/Siklet 10%, monthly Lord's Supper, annual conference): ${INCOME_GUIDELINES.map((g) => g.title.en).join('; ')}`,
     `  - Expense Rules (4 areas): ${EXPENSE_GUIDELINES.map((g) => g.title.en).join('; ')}`,
-    `  - Local Committee (5 seats, 3-signatory bank account): ${LOCAL_COMMITTEE_STRUCTURE.map((c) => c.role.en).join('; ')}`,
+    `  - Local Committee (5 seats, 3-signatory bank account; Mobilizer covers 1/Prayer, 2/Outreach, 3/Giving): ${LOCAL_COMMITTEE_STRUCTURE.map((c) => c.role.en).join('; ')}`,
     '',
     '--- Official Fellowship Deployments & 2016 E.C. Sent Summary ---',
     ...visibleOfficialStats,
@@ -283,6 +280,27 @@ function buildMissionContextSnapshot(
     '',
     '--- Missionaries Directory ---',
     ...missionaryLines,
+    '',
+    `--- Plans & Execution Reports (${(data.plans || []).length} documents) ---`,
+    ...((data.plans || []).length > 0
+      ? (data.plans || []).map((p) => {
+          const scopeName =
+            p.scopeType === 'zone'
+              ? 'Southwest Zone'
+              : data.fellowships.find((f) => f.id === p.fellowshipId)?.name || p.fellowshipId || 'Fellowship';
+          const planned = p.items.reduce((s, it) => s + (it.annualTarget || 0), 0);
+          const actual = p.items.reduce(
+            (s, it) =>
+              s +
+              (it.quarters.Q1.actual || 0) +
+              (it.quarters.Q2.actual || 0) +
+              (it.quarters.Q3.actual || 0) +
+              (it.quarters.Q4.actual || 0),
+            0
+          );
+          return `  - [${p.year}] ${p.title} (${scopeName}, items=${p.items.length}): AnnualPlanned=${planned}, AnnualExecuted=${actual}`;
+        })
+      : ['  - None recorded yet']),
   ]
     .filter((line) => line !== undefined && line !== '')
     .join('\n');

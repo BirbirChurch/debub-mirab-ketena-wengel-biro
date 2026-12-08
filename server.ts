@@ -134,7 +134,12 @@ function readDb(): MissionStoreData {
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(raw) as MissionStoreData;
+    const parsed = JSON.parse(raw) as MissionStoreData;
+    return {
+      ...parsed,
+      plans: Array.isArray(parsed.plans) ? parsed.plans : [],
+      supportLogs: Array.isArray(parsed.supportLogs) ? parsed.supportLogs : [],
+    };
   } catch {
     return INITIAL_MISSION_DATA;
   }
@@ -273,6 +278,42 @@ function requireSuperAdmin(req: AuthenticatedRequest, res: Response, next: NextF
   next();
 }
 
+function scopeMissionDataForSession(
+  data: MissionStoreData,
+  session: AuthSession
+): MissionStoreData {
+  const safePlans = Array.isArray(data.plans) ? data.plans : [];
+  const safeLogs = Array.isArray(data.supportLogs) ? data.supportLogs : [];
+  if (session.role === 'super_admin' || !session.fellowshipId) {
+    return {
+      ...data,
+      plans: safePlans,
+      supportLogs: safeLogs,
+    };
+  }
+
+  const fId = session.fellowshipId;
+  const fellowships = data.fellowships.filter((f) => f.id === fId);
+  const missionaries = data.missionaries.filter((m) => m.sendingFellowshipId === fId);
+  const misIds = new Set(missionaries.map((m) => m.id));
+  const reports = data.reports.filter((r) => misIds.has(r.missionaryId));
+  const plantingStations = data.plantingStations.filter((s) => s.fellowshipId === fId);
+  const supportLogs = safeLogs.filter((l) => misIds.has(l.missionaryId));
+  const plans = safePlans.filter(
+    (p) => p.scopeType === 'fellowship' && p.fellowshipId === fId
+  );
+
+  return {
+    ...data,
+    fellowships,
+    missionaries,
+    reports,
+    plantingStations,
+    supportLogs,
+    plans,
+  };
+}
+
 // Merge only fellowship-owned records when a fellowship-scoped user submits data
 function mergeScopedFellowshipData(
   current: MissionStoreData,
@@ -281,22 +322,24 @@ function mergeScopedFellowshipData(
 ): MissionStoreData {
   const updatedFellowship = incoming.fellowships.find((f) => f.id === fellowshipId);
   const fellowships = updatedFellowship
-    ? current.fellowships.map((f) => (f.id === fellowshipId ? updatedFellowship : f))
+    ? current.fellowships.map((f) =>
+        f.id === fellowshipId ? { ...updatedFellowship, id: fellowshipId } : f
+      )
     : current.fellowships;
 
   const otherMissionaries = current.missionaries.filter(
     (m) => m.sendingFellowshipId !== fellowshipId
   );
-  const scopedMissionaries = incoming.missionaries.filter(
-    (m) => m.sendingFellowshipId === fellowshipId
-  );
+  const scopedMissionaries = (incoming.missionaries || [])
+    .filter((m) => m.sendingFellowshipId === fellowshipId)
+    .map((m) => ({ ...m, sendingFellowshipId: fellowshipId }));
   const missionaries = [...otherMissionaries, ...scopedMissionaries];
   const scopedMissionaryIds = new Set(scopedMissionaries.map((m) => m.id));
 
   const otherReports = current.reports.filter(
     (r) => !scopedMissionaryIds.has(r.missionaryId)
   );
-  const scopedReports = incoming.reports.filter((r) =>
+  const scopedReports = (incoming.reports || []).filter((r) =>
     scopedMissionaryIds.has(r.missionaryId)
   );
   const reports = [...otherReports, ...scopedReports];
@@ -304,10 +347,30 @@ function mergeScopedFellowshipData(
   const otherStations = current.plantingStations.filter(
     (s) => s.fellowshipId !== fellowshipId
   );
-  const scopedStations = incoming.plantingStations.filter(
-    (s) => s.fellowshipId === fellowshipId
-  );
+  const scopedStations = (incoming.plantingStations || [])
+    .filter((s) => s.fellowshipId === fellowshipId)
+    .map((s) => ({ ...s, fellowshipId }));
   const plantingStations = [...otherStations, ...scopedStations];
+
+  const currentLogs = Array.isArray(current.supportLogs) ? current.supportLogs : [];
+  const otherLogs = currentLogs.filter((l) => !scopedMissionaryIds.has(l.missionaryId));
+  const scopedLogs = (Array.isArray(incoming.supportLogs) ? incoming.supportLogs : []).filter(
+    (l) => scopedMissionaryIds.has(l.missionaryId)
+  );
+  const supportLogs = [...otherLogs, ...scopedLogs];
+
+  const currentPlans = Array.isArray(current.plans) ? current.plans : [];
+  const otherPlans = currentPlans.filter(
+    (p) => !(p.scopeType === 'fellowship' && p.fellowshipId === fellowshipId)
+  );
+  const scopedPlans = (Array.isArray(incoming.plans) ? incoming.plans : [])
+    .filter((p) => p.scopeType === 'fellowship' && p.fellowshipId === fellowshipId)
+    .map((p) => ({
+      ...p,
+      scopeType: 'fellowship' as const,
+      fellowshipId,
+    }));
+  const plans = [...otherPlans, ...scopedPlans];
 
   const availableYears = Array.from(
     new Set([...current.availableYears, ...(incoming.availableYears || [])])
@@ -320,6 +383,8 @@ function mergeScopedFellowshipData(
     missionaries,
     reports,
     plantingStations,
+    supportLogs,
+    plans,
     lastUpdated: new Date().toISOString(),
   };
 }
@@ -645,9 +710,84 @@ async function startServer() {
     res.json({ session: req.authSession });
   });
 
-  app.get('/api/mission-data', requireAuth, (_req, res) => {
+  app.post('/api/auth/change-my-pin', requireAuth, (req: AuthenticatedRequest, res) => {
+    const lang = getReqLang(req);
+    const session = req.authSession!;
+    const currentPin = typeof req.body?.currentPin === 'string' ? req.body.currentPin.trim() : '';
+    const newPin = typeof req.body?.newPin === 'string' ? req.body.newPin.trim() : '';
+
+    if (!currentPin || newPin.length < 4 || newPin.length > 32) {
+      res.status(400).json({
+        error: msg(
+          lang,
+          'የአሁኑን ሚስጢር ቁጥር እና ከ4 እስከ 32 ቁምፊ ያለው አዲስ ሚስጢር ቁጥር ያስገቡ።',
+          'Enter your current PIN and a new PIN between 4 and 32 characters.'
+        ),
+      });
+      return;
+    }
+
+    const authDb = readAuthDb();
+    if (session.userId === 'super-admin') {
+      const envPin = getEnvPasscode();
+      if (envPin) {
+        res.status(400).json({
+          error: msg(
+            lang,
+            'ዋናው ሚስጢር ቁጥር በ ADMIN_PASSCODE የአካባቢ ቅንብር ስለተቆለፈ ከዚያ መቀየር አለበት።',
+            'Master PIN is locked by the ADMIN_PASSCODE environment secret.'
+          ),
+        });
+        return;
+      }
+      if (!authDb.superAdminHash || !verifyPinHash(currentPin, authDb.superAdminHash)) {
+        res.status(403).json({
+          error: msg(lang, 'የአሁኑ ሚስጢር ቁጥር ትክክል አይደለም።', 'Current PIN is incorrect.'),
+        });
+        return;
+      }
+      authDb.superAdminHash = hashPin(newPin);
+      appendAuditLog(
+        authDb,
+        session.label,
+        'የመግቢያ ሚስጢር ቁጥር ተቀይሯል',
+        'ዋናው አድሚን የራሱን ሚስጢር ቁጥር ከቅንብሮች ገጽ ቀይሯል።',
+        'success'
+      );
+      writeAuthDb(authDb);
+      res.json({ ok: true });
+      return;
+    }
+
+    const targetCode = authDb.accessCodes.find((c) => c.id === session.userId && c.active);
+    if (!targetCode) {
+      res.status(404).json({
+        error: msg(lang, 'የተጠቃሚ መግቢያ መዝገብ አልተገኘም።', 'Active user access code not found.'),
+      });
+      return;
+    }
+    if (!verifyPinHash(currentPin, targetCode.pinHash)) {
+      res.status(403).json({
+        error: msg(lang, 'የአሁኑ ሚስጢር ቁጥር ትክክል አይደለም።', 'Current PIN is incorrect.'),
+      });
+      return;
+    }
+
+    targetCode.pinHash = hashPin(newPin);
+    appendAuditLog(
+      authDb,
+      session.label,
+      'የመግቢያ ሚስጢር ቁጥር ተቀይሯል',
+      `${session.label} የራሱን ሚስጢር ቁጥር ከቅንብሮች ቀይሯል።`,
+      'success'
+    );
+    writeAuthDb(authDb);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/mission-data', requireAuth, (req: AuthenticatedRequest, res) => {
     const data = readDb();
-    res.json(data);
+    res.json(scopeMissionDataForSession(data, req.authSession!));
   });
 
   app.post('/api/chat', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -735,6 +875,8 @@ async function startServer() {
     } else {
       updated = {
         ...payload,
+        plans: Array.isArray(payload.plans) ? payload.plans : [],
+        supportLogs: Array.isArray(payload.supportLogs) ? payload.supportLogs : [],
         lastUpdated: new Date().toISOString(),
       };
     }
@@ -747,11 +889,11 @@ async function startServer() {
       'የሚሽን መረጃ ተዘምኗል',
       session.fellowshipId
         ? `የሕብረት መረጃ (${session.fellowshipId}) ተቀምጧል።`
-        : 'የሕብረቶች፣ የሚሽነሪዎች ወይም የሪፖርት መረጃ ተቀምጧል።',
+        : 'የሕብረቶች፣ የሚሽነሪዎች፣ የዕቅድ/ክንውን ወይም የሪፖርት መረጃ ተቀምጧል።',
       'info'
     );
     writeAuthDb(authDb);
-    res.json(updated);
+    res.json(scopeMissionDataForSession(updated, session));
   });
 
   app.post(

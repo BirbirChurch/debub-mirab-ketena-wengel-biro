@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Building2,
+  ClipboardList,
   Download,
   Plus,
   Users,
@@ -24,12 +25,14 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { t, txData } from '../i18n/translations';
 import { StationGrowthChart } from './StationGrowthChart';
 import { CHARTER_MOTTO, ZONE_DEPLOYMENT_TOTALS } from '../data/ministryCharterData';
+import { computeDocumentTotals } from '../utils/planImportExport';
 
 interface OverviewDashboardProps {
   data: MissionStoreData;
   selectedYear: string;
   onYearChange: (year: string) => void;
   onNavigate: (section: NavSection) => void;
+  onOpenCharter?: () => void;
   onOpenReportModal: (missionaryId?: string, quarter?: QuarterKey) => void;
   onExportExcel: () => void;
 }
@@ -41,6 +44,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   selectedYear,
   onYearChange,
   onNavigate,
+  onOpenCharter,
   onOpenReportModal,
   onExportExcel,
 }) => {
@@ -121,6 +125,17 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
 
   const maleShort = t(lang, 'ወ', 'M');
   const femaleShort = t(lang, 'ሴ', 'F');
+
+  const planTotals = useMemo(() => {
+    const yearPlans = (data.plans || []).filter((p) => p.year === selectedYear);
+    const items = yearPlans.flatMap((p) => p.items);
+    return {
+      docsCount: yearPlans.length,
+      zoneDocsCount: yearPlans.filter((p) => p.scopeType === 'zone').length,
+      felDocsCount: yearPlans.filter((p) => p.scopeType === 'fellowship').length,
+      ...computeDocumentTotals(items),
+    };
+  }, [data.plans, selectedYear]);
 
   return (
     <div className="space-y-6">
@@ -228,7 +243,7 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => onNavigate('gospel')}
+            onClick={() => (onOpenCharter ? onOpenCharter() : onNavigate('gospel'))}
             className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors whitespace-nowrap shrink-0"
           >
             <span>{t(lang, 'ታሪክ፣ መመሪያ እና ዕቅድ', 'Charter & 5-Yr Plan')}</span>
@@ -241,23 +256,36 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>{t(lang, 'የሕብረቶች አባላትና ተሳትፎ', 'Fellowship Members & Participation')}</span>
+            <span>{t(lang, 'የወንጌል አገልግሎት አባላት (ሁሉም ሕብረቶች)', 'Gospel Ministry Members (All Fellowships)')}</span>
             <Users className="w-4 h-4 text-slate-400" />
           </div>
           <div className="mt-2 text-2xl font-bold font-num text-slate-900">
-            {formatNumber(totalMembersCount)}
+            {formatNumber(gmMembersCount)}{' '}
+            <span className="text-sm font-semibold text-emerald-800">
+              ({pct(gmMembersCount, totalMembersCount)})
+            </span>
           </div>
           <div className="mt-2 text-xs text-slate-600 space-y-0.5">
-            <div>
-              {t(lang, 'የወንጌል አገልግሎት አባል፦', 'Gospel Ministry Members:')}{' '}
-              <span className="font-num font-semibold text-slate-900">
-                {formatNumber(gmMembersCount)} ({pct(gmMembersCount, totalMembersCount)})
+            <div className="font-num">
+              {t(lang, 'ወንድ፦', 'Male:')}{' '}
+              <span className="font-semibold text-slate-900">
+                {formatNumber(zoneTotals.gospelMinistryMembers.male)}
+              </span>
+              <span aria-hidden="true"> · </span>
+              {t(lang, 'ሴት፦', 'Female:')}{' '}
+              <span className="font-semibold text-slate-900">
+                {formatNumber(zoneTotals.gospelMinistryMembers.female)}
+              </span>
+              <span aria-hidden="true"> · </span>
+              {t(lang, 'ጠቅላላ አባል፦', 'Total Members:')}{' '}
+              <span className="font-semibold text-slate-800">
+                {formatNumber(totalMembersCount)}
               </span>
             </div>
             <div>
               {t(lang, 'አሁን እየከፈሉ ያሉ፦', 'Active Paying:')}{' '}
               <span className="font-num font-semibold text-emerald-700">
-                {formatNumber(activePayingCount)} ({pct(activePayingCount, totalMembersCount)})
+                {formatNumber(activePayingCount)} ({maleShort} {formatNumber(zoneTotals.activePayingMembers.male)} · {femaleShort} {formatNumber(zoneTotals.activePayingMembers.female)})
               </span>
             </div>
           </div>
@@ -329,6 +357,165 @@ export const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* All Fellowships Gospel Ministry Members Breakdown (Male / Female / Total) */}
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              {t(
+                lang,
+                'ከሁሉም ሕብረቶች የወንጌል አገልግሎት አባላት መረጃ (ወንድ / ሴት / ድምር)',
+                'All Fellowships Gospel Ministry Members (Male / Female / Total)'
+              )}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {t(
+                lang,
+                'በቀጠናው ውስጥ ያሉ የሁሉም ሕብረቶች አጠቃላይ አባላት፣ የወንጌል አገልግሎት አባላት እና እየከፈሉ ያሉ አባላት በወንድ፣ ሴት እና ድምር',
+                'Total members, Gospel Ministry members, and active paying members across every fellowship by Male, Female, and Total'
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('gospel')}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline whitespace-nowrap self-start sm:self-auto"
+          >
+            <span>{t(lang, 'የወንጌል አገልግሎት ገጽ →', 'Gospel Ministry →')}</span>
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th className="text-left font-semibold px-4 py-3">
+                  {t(lang, 'ሕብረት', 'Fellowship')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ጠቅላላ አባል (ወ/ሴ/ድ)', 'Total Members (M/F/T)')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap bg-emerald-50/70 text-emerald-950">
+                  {t(lang, 'ወንጌል አባል (ወንድ)', 'Gospel (Male)')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap bg-emerald-50/70 text-emerald-950">
+                  {t(lang, 'ወንጌል አባል (ሴት)', 'Gospel (Female)')}
+                </th>
+                <th className="text-right font-bold px-3 py-3 whitespace-nowrap bg-emerald-50/70 text-emerald-950">
+                  {t(lang, 'ወንጌል አባል (ድምር)', 'Gospel (Total)')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ተሳትፎ %', 'Participation %')}
+                </th>
+                <th className="text-right font-semibold px-4 py-3 whitespace-nowrap">
+                  {t(lang, 'እየከፈሉ ያሉ (ወ/ሴ/ድ)', 'Active Paying (M/F/T)')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.fellowships.map((f) => {
+                const tot = sumGender(f.totalMembers);
+                const gm = sumGender(f.gospelMinistryMembers);
+                const pay = sumGender(f.activePayingMembers);
+                return (
+                  <tr key={f.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5">
+                      <div className="font-semibold text-slate-900">{txData(f.name, lang)}</div>
+                      {f.zoneArea && (
+                        <div className="text-[11px] text-slate-500">{txData(f.zoneArea, lang)}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-700 whitespace-nowrap">
+                      {formatNumber(f.totalMembers.male)} / {formatNumber(f.totalMembers.female)} /{' '}
+                      <strong className="text-slate-900">{formatNumber(tot)}</strong>
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-800 bg-emerald-50/30">
+                      {formatNumber(f.gospelMinistryMembers.male)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-800 bg-emerald-50/30">
+                      {formatNumber(f.gospelMinistryMembers.female)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num font-bold text-emerald-900 bg-emerald-50/40">
+                      {formatNumber(gm)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num font-semibold text-slate-700">
+                      {pct(gm, tot)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-num text-slate-700 whitespace-nowrap">
+                      {formatNumber(f.activePayingMembers.male)} /{' '}
+                      {formatNumber(f.activePayingMembers.female)} /{' '}
+                      <strong className="text-emerald-800">{formatNumber(pay)}</strong>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#0f2922] text-white font-semibold">
+                <td className="px-4 py-3">
+                  {t(lang, 'የቀጠናው ጠቅላላ ድምር', 'Southwest Zone Total')} ({data.fellowships.length})
+                </td>
+                <td className="px-3 py-3 text-right font-num whitespace-nowrap">
+                  {formatNumber(zoneTotals.totalMembers.male)} /{' '}
+                  {formatNumber(zoneTotals.totalMembers.female)} /{' '}
+                  <strong>{formatNumber(totalMembersCount)}</strong>
+                </td>
+                <td className="px-3 py-3 text-right font-num">
+                  {formatNumber(zoneTotals.gospelMinistryMembers.male)}
+                </td>
+                <td className="px-3 py-3 text-right font-num">
+                  {formatNumber(zoneTotals.gospelMinistryMembers.female)}
+                </td>
+                <td className="px-3 py-3 text-right font-num font-bold text-amber-300 bg-white/10">
+                  {formatNumber(gmMembersCount)}
+                </td>
+                <td className="px-3 py-3 text-right font-num">
+                  {pct(gmMembersCount, totalMembersCount)}
+                </td>
+                <td className="px-4 py-3 text-right font-num whitespace-nowrap">
+                  {formatNumber(zoneTotals.activePayingMembers.male)} /{' '}
+                  {formatNumber(zoneTotals.activePayingMembers.female)} /{' '}
+                  <strong className="text-amber-300">{formatNumber(activePayingCount)}</strong>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
+      {/* Plan & Execution Live Summary Strip */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
+            <ClipboardList className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-xs font-semibold text-emerald-800">
+              {t(lang, `የ${txData(selectedYear, lang)} ዓ/ም ዕቅድ እና ክንውን ማጠቃለያ`, `${txData(selectedYear, lang)} Plan & Execution Summary`)}
+            </div>
+            <div className="text-sm font-bold text-slate-900 mt-0.5 font-num">
+              {t(lang, 'ዓመታዊ ዕቅድ፦', 'Annual Plan:')} {formatNumber(planTotals.annualP)} ·{' '}
+              {t(lang, 'ክንውን፦', 'Executed:')} {formatNumber(planTotals.annualA)} ({planTotals.ratePct})
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5 font-num">
+              {t(
+                lang,
+                `ቀጠና: ${planTotals.zoneDocsCount} ሰነድ · ሕብረቶች: ${planTotals.felDocsCount} ሰነድ · 1ኛ ግማሽ (${formatNumber(planTotals.h1P)}/${formatNumber(planTotals.h1A)}) · 2ኛ ግማሽ (${formatNumber(planTotals.h2P)}/${formatNumber(planTotals.h2A)})`,
+                `Zone docs: ${planTotals.zoneDocsCount} · Fellowship docs: ${planTotals.felDocsCount} · H1 (${formatNumber(planTotals.h1P)}/${formatNumber(planTotals.h1A)}) · H2 (${formatNumber(planTotals.h2P)}/${formatNumber(planTotals.h2A)})`
+              )}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('zone')}
+          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0f2922] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163b31] whitespace-nowrap self-start md:self-auto"
+        >
+          <span>{t(lang, 'የዕቅድ እና ክንውን ቦታ ክፈት', 'Open Plan & Execution Hub')}</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </section>
 
       {/* Quarterly New Missionary Stations & Continuous Year-over-Year Growth Chart */}

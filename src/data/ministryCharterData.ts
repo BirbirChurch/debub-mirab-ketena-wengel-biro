@@ -70,6 +70,21 @@ export const CHARTER_MOTTO = {
   },
 };
 
+export const UNITY_EXHORTATION = {
+  text: {
+    am: 'ስለዚህ ሁላችንም እጅ ለእጅ ተያይዘን ታችኛው ለላይኛው መዋቅር እንደ እግዚአብሔር ቃል በመታዘዝ ለቀጣዩ ትውልድ መሠረታዊ የሆነ ነገር ጥለን ማለፍ እንድንችል ያሳስበናል።',
+    en: 'Therefore, let us all join hands together—lower structures honoring and obeying upper structures according to the Word of God—so that we may leave a lasting foundation for the next generation.',
+  },
+  verseRef: {
+    am: '1ኛ ቆሮ 9፡23',
+    en: '1 Cor 9:23',
+  },
+  verseQuote: {
+    am: '«በወንጌልም ማህበርተኛ እሆን ዘንድ ስለወንጌል ሁሉን አደርጋለሁ»',
+    en: '"I do all this for the sake of the gospel, that I may share in its blessings."',
+  },
+};
+
 export const HISTORICAL_MILESTONES: HistoricalMilestone[] = [
   {
     yearEC: '1920 ዓ/ም',
@@ -78,8 +93,8 @@ export const HISTORICAL_MILESTONES: HistoricalMilestone[] = [
       en: 'Historical Founding of Ethiopian Kale Heywet Church',
     },
     summary: {
-      am: 'በዶ/ር ቶማስ ላንቤ የሚመራ 11 አባላት ያሉት የሚስዮናውያን ቡድን ወደ ኢትዮጵያ በመግባት መንፈሳዊና ማኅበራዊ አገልግሎት ጀመረ።',
-      en: 'A 11-member missionary team led by Dr. Thomas Lambie entered Ethiopia in 1920 E.C. to begin spiritual and social ministry.',
+      am: 'የኢትዮጵያ ቃ/ሕ/ቤ/ክ አመሰራረት ታሪካዊ መነሻ በዶ/ር ቶማስ ላንቤ በሚባል ሚስዮናዊ የሚመራና አስራ አንድ (11) አባላትን የያዘ የሚስዮናውያን ቡድን በ1920 ዓ/ም ወደ ኢትዮጵያ በመግባት መንፈሳዊና ማኅበራዊ አገልግሎት መስጠት ጀምሯል።',
+      en: 'The historical origin of Ethiopian Kale Heywet Church began in 1920 E.C. when an 11-member missionary team led by Dr. Thomas Lambie entered Ethiopia to provide spiritual and social ministry.',
     },
     highlights: [
       {
@@ -89,74 +104,78 @@ export const HISTORICAL_MILESTONES: HistoricalMilestone[] = [
     ],
   },
   {
-    yearEC: '1929 ዓ/ም',
+    yearEC: '1920 – 1929 ዓ/ም',
     title: {
-      am: 'የቀደምት ወንጌል ጣቢያዎች መስፋፋት እና የሰማዕታት ጽናት',
-      en: 'Early Gospel Stations Expansion & Perseverance During Wartime',
+      am: 'የ15 የወንጌል ስብከት ጣቢያዎች መከፈትና 92 አገልጋዮች ስምሪት',
+      en: '15 Gospel Preaching Stations & 92 Evangelists Before Wartime',
     },
     summary: {
-      am: 'በፋሽስት ኢጣሊያ ወረራ ሚስዮናውያን እስከተቋረጡበት 1929 ዓ/ም ድረስ በደቡብ፣ በሰሜን፣ በምዕራብ እና በሰሜን ምዕራብ 15 የወንጌል ስብከት ጣቢያዎች ተከፍተው 92 የወንጌል አገልጋዮች ተሰማርተው ነበር።',
-      en: 'Until missionaries were forced to leave during the Italian invasion in 1929 E.C., 15 preaching stations opened across South, North, West, and Northwest Ethiopia with 92 evangelists deployed.',
+      am: 'አገልግሎታቸው በፋሽስት ኢጣልያ ወረራ ወቅት በጦርነቱ ሳቢያ ሚስዮናውያን ከሀገር በመውጣት እስከተቋረጠበት እስከ 1929 ዓ/ም ድረስ 15 የወንጌል ስብከት ጣቢያዎችን በደቡብ፣ በሰሜን፣ በምዕራብና በሰሜን ምዕራብ በመክፈት 92 የወንጌል አገልጋዮችን በማሰማራት ሰፊ አገልግሎት አበረከቱ።',
+      en: 'Until the Fascist Italian invasion forced missionaries to leave in 1929 E.C., they opened 15 preaching stations across South, North, West, and Northwest Ethiopia and deployed 92 evangelists.',
     },
     highlights: [
       {
-        am: 'በወቅቱ በክርስቶስ አምነው የዳኑ ~100 ሲሆኑ የውሃ ጥምቀት የፈጸሙ 53 ነበሩ',
-        en: 'Approx. 100 believers saved in Christ and 53 water-baptized at wartime departure',
+        am: 'በጦርነቱ ሳቢያ ሚስዮናውያን ከአገር በወጡበት ወቅት በሁሉም ሰበካ ጣቢያዎች በክርስቶስ አምነው የዳኑት ብዛት 100 ያህል ሲሆኑ የውሃ ጥምቀት ሥርዓት የፈጸሙት 53 ብቻ እንደነበሩ የታሪክ መጻሕፍት ይመሰክራሉ።',
+        en: 'When missionaries departed during the war, historical records testify that about 100 believers were saved across all preaching stations and only 53 had been water-baptized.',
       },
       {
-        am: 'ቀደምት አባቶች በገበያ፣ በለቅሶና ሠርግ፣ በደቦ፣ በባዕድ አምልኮ ስፍራ እና ቤት ለቤት በመመስከር ብዙ ሺዎችን አዳኑ',
-        en: 'Early fathers preached in markets, funerals, weddings, community labor (Debo), traditional worship sites, and house-to-house, bringing thousands to faith',
-      },
-    ],
-  },
-  {
-    yearEC: '1968 ዓ/ም',
-    title: {
-      am: 'የደቡብ ምዕራብ ቀጠና አገልግሎት ምስረታ',
-      en: 'Founding of the Southwest Zone Ministry',
-    },
-    summary: {
-      am: 'ደቡብ ምዕራብ ቀጠና ተመስርቶ በቀጠናው ውስጥ ወንጌል ባልተደረሱ ማኅበረሰቦች ወንጌልን ማድረስ ቀዳሚ አጀንዳ አድርጎ በስፋት ተነሳ።',
-      en: 'Established in 1968 E.C. making unreached communities within the zone its primary gospel mandate.',
-    },
-    highlights: [
-      {
-        am: 'የተደረሱ ቦታዎች፦ ደቡብ ኦሞ፣ አሌ ወረዳ፣ ገረሴ ኮሻሌ፣ ደራሼ ጉማይዴ፣ ኮንሶ ጋቶና ግዶሌ እና መላው ኢትዮጵያ',
-        en: 'Key fields: South Omo, Ale Woreda, Gerese Koshale, Derashe Gumayde, Konso Gato & Gidole, and across Ethiopia',
+        am: 'በክርስቶስ ፍቅር ልባቸው የነደደባቸውና በመንፈስ ቅዱስ የተቀጣጠሉ ጥቂት አባቶች ብሔራዊ ድንዛዜ በሰፈነበት ዘመን ወንጌልን በገበያ መሃል፣ በለቅሶና በሠርግ ሥነ-ሥርዓቶች፣ በደቦ (በህብረት ሥራ)፣ በባዕድ አምልኮ ስፍራ እና ቤት ለቤት በማቀጣጠል ብዙ ሺዎችን ከሞት ፍርሃትና ከሰይጣን እስራት ነጥቀው አወጡ።',
+        en: 'A few Spirit-ignited fathers preached in markets, funerals, weddings, community labor (Debo), traditional worship sites, and house-to-house during harsh times, rescuing thousands from the fear of death and bondage of Satan.',
       },
     ],
   },
   {
     yearEC: '1984 – 1988 ዓ/ም',
     title: {
-      am: 'በወንጌል ማኅበርተኛ ተሳትፎ ራስን በማሻሻል የማሳደግ ንቅናቄ',
+      am: 'በወንጌል ማኅበርተኛ ተሳትፎ ራስን በማሻሻል የማሳደግ ተልዕኮ',
       en: 'Self-Supporting Gospel Partner Mobilization Movement',
     },
     summary: {
-      am: 'በ1984 ዓ/ም በወላይታ ቀጠና የተጀመረው «በወንጌል ማኅበርተኛ ተሳትፎ ራስን በማሻሻል ማሳደግ» ተልዕኮ በ1988 ዓ/ም በኢትዮጵያ ቃ/ሕ/ቤ/ክ ተቀባይነት አግኝቶ ከ1,300 በላይ ብሔራዊ ወንጌላውያን ተልከዋል።',
-      en: 'Started in Wolaita Zone in 1984 E.C. and adopted nationally by EKHC in 1988 E.C., mobilizing over 1,300 national evangelists.',
+      am: 'የወንጌል አገልግሎት ተልዕኮ «በወንጌል ማኅበርተኛ ተሳትፎ ራስን በማሻሻል ማሳደግ» የጀመረው በ1984 ዓ/ም በወላይታ ቀጠና ሲሆን በ1988 ዓ/ም በኢትዮጵያ ቃ/ሕ/ቤ/ክ አገልግሎት እንዲጀመር ተቀባይነት አገኘ።',
+      en: 'The mission movement "Growing & Self-Improving Through Gospel Partner Participation" began in 1984 E.C. in Wolaita Zone and was officially adopted across Ethiopian Kale Heywet Church in 1988 E.C.',
     },
     highlights: [
       {
-        am: 'ከቤተሰብ እስከ ጎረቤት፣ ከጎረቤት እስከ አጎራባች ክልል እና አገር አቀፍ የወንጌል መላክ እንቅስቃሴ',
-        en: 'Grassroots mobilization from families and neighbors to neighboring regions and the whole nation',
+        am: 'መሪዎችና ምዕመናን የምስራቹን ቃል ከቤተሰቦቻቸው ጀምረው ወደ ጎረቤት፣ ከዚያም ወደ አጎራባች ክልልና ወደ አገር አቀፍ ወንጌል በማሰራጨት ከ1,300 የሚበልጡ ብሔራዊ ወንጌላውያን ተልከዋል።',
+        en: 'Leaders and believers spread the gospel from families to neighbors, neighboring regions, and nationwide—mobilizing over 1,300 national evangelists.',
       },
     ],
   },
   {
     yearEC: '1990 ዓ/ም – ዛሬ',
     title: {
-      am: 'ዓለም አቀፍ ሚስዮናውያን ተልዕኮ (አፍሪካ፣ እስያ እና መካከለኛው ምስራቅ)',
-      en: 'International Missions Outreach (Africa, Asia & Middle East)',
+      am: 'ዓለም አቀፍ ሚስዮናውያን ተልዕኮ (አፍሪካ፣ እስያ እና መካከለኛው ሩቅ ምስራቅ)',
+      en: 'International Missions Outreach (Africa, Asia & Middle/Far East)',
     },
     summary: {
-      am: 'ከ1990 ዓ/ም ጀምሮ አገልግሎቱ ከአገር አቀፍ ወደ አፍሪካ፣ እስያ እና መካከለኛው ሩቅ ምስራቅ በመሻገር 36 ሚስዮናውያን (31 በአፍሪካ፣ 6 በእስያ አህጉር) ተሰማርተዋል።',
-      en: 'Since 1990 E.C., EKHC expanded internationally across Africa, Asia, and the Middle East with 36 mission deployments (31 in Africa and 6 in Asia).',
+      am: 'ከ1990 ዓ/ም ጀምሮ አገልግሎቱ ከአገር አቀፍ ወደ አፍሪካ፣ እስያ እና መካከለኛው ሩቅ ምስራቅ አገራት 36 ሚስዮናውያንን በመላክ የወንጌል ተልዕኮ አገልግሎት እያገለገለች ትገኛለች።',
+      en: 'Since 1990 E.C., EKHC expanded from national outreach to Africa, Asia, and the Middle/Far East, deploying 36 missionaries globally.',
     },
     highlights: [
       {
-        am: 'በአፍሪካ አህጉር 11 ሀገራት (31 ቤተሰቦችና የልጆች አገልጋዮች) እና በእስያ 4 ሀገራት (6 ቤተሰቦች)',
-        en: '11 African nations (31 families & children workers) and 4 Asian nations (6 families)',
+        am: 'በአፍሪካ አህጉር 11 ሀገራት (31 ቤተሰቦችና የልጆች አገልጋዮች) እና በእስያ አህጉር 4 ሀገራት (6 ቤተሰቦች)',
+        en: '11 African countries (31 families & children workers) and 4 Asian countries (6 families)',
+      },
+    ],
+  },
+  {
+    yearEC: '1968 ዓ/ም – 100ኛ ዓመት',
+    title: {
+      am: 'የደቡብ ምዕራብ ቀጠና አገልግሎት እና የ5 ዓመት ዕቅድ',
+      en: 'Southwest Zone Ministry (Est. 1968 E.C.) & Centennial 5-Year Plan',
+    },
+    summary: {
+      am: 'ደቡብ ምዕራብ ቀጠና በ1968 ዓ/ም ተመስርቶ በቀጠናችን ክልል ውስጥ ወንጌል ባልተደረሱ የማኅበረሰብ ክልሎች ወንጌል መድረስ ቀዳሚ አጀንዳ በማድረግ በደቡብ ኦሞ፣ በአሌ ወረዳ፣ በገረሴ ኮሻሌ፣ በደራሼ ጉማይዴ፣ በኮንሶ ጋቶና ግዶሌ እና በመላው ኢትዮጵያ የቤተክርስቲያን ተከላ ሥራ በስፋት እየሰራ ይገኛል።',
+      en: 'Established in 1968 E.C., Southwest Zone made reaching unreached communities its foremost agenda—planting churches across South Omo, Ale Woreda, Gerese Koshale, Derashe Gumayde, Konso Gato & Gidole, and all across Ethiopia.',
+    },
+    highlights: [
+      {
+        am: 'ዛሬ ላይ 62 አከባቢያዊ፣ 70 ክልላዊ፣ 41 ብሔራዊ እና 2 ሚስዮናዊ — በድምሩ 175 አገልጋዮችን በማሰማራት አገልግሎቷን ቀጥላለች።',
+        en: 'Today, 62 Local, 70 Regional, 41 National, and 2 Missionaries—175 total workers—are actively serving.',
+      },
+      {
+        am: '100ኛ ዓመት ለማክበር እያኮበኮበች ባለችበት በዚህ ወቅት በ5 ዓመት ዕቅድ 17 ሚስዮናዊ፣ 1,000 ብሔራዊ፣ 2,000 ክልላዊ እና 1,500 አከባቢያዊ ወንጌላዊ (4,517) ለመላክ ሞብላይዜሽን ሥራ እየሰራ ይገኛል።',
+        en: 'Preparing for the Centennial celebration, the 5-Year Plan mobilizes 17 Missionaries, 1,000 National, 2,000 Regional, and 1,500 Local evangelists (4,517 total).',
       },
     ],
   },
@@ -191,40 +210,40 @@ export const GLOBAL_MISSION_ASIA: GlobalCountryDeployment[] = [
 export const DEPLOYMENT_AND_FIVE_YEAR_PLAN: DeploymentCategoryBreakdown[] = [
   {
     key: 'local',
-    label: { am: 'አከባቢያዊ ወንጌላዊ / ሚሽነሪ', en: 'Local Evangelist / Missionary' },
+    label: { am: 'አከባቢያዊ የወንጌል መልዕክተኛ', en: 'Local Gospel Messenger / Evangelist' },
     scope: {
-      am: 'በአጎራባች ህብረት የሚላኩ',
-      en: 'Sent across neighboring fellowships',
+      am: 'በአጎራባች ህብረት የሚሰማራ ወንጌላዊ ነው',
+      en: 'An evangelist deployed in a neighboring fellowship',
     },
     currentZone: 62,
     fiveYearPlan: 1500,
   },
   {
     key: 'regional',
-    label: { am: 'ክልላዊ ወንጌላዊ / ሚሽነሪ', en: 'Regional Evangelist / Missionary' },
+    label: { am: 'ክልላዊ መልዕክተኛ', en: 'Regional Messenger / Evangelist' },
     scope: {
-      am: 'በቀጠና ውስጥ ባሉት ህብረት የሚላኩ',
-      en: 'Sent across fellowships within the zone/region',
+      am: 'በቀጠና ውስጥ ባሉት ህብረት የሚሰማራ ወንጌላዊ ነው',
+      en: 'An evangelist deployed across fellowships within the zone',
     },
     currentZone: 70,
     fiveYearPlan: 2000,
   },
   {
     key: 'national',
-    label: { am: 'ብሔራዊ ወንጌላዊ / ሚሽነሪ', en: 'National Evangelist / Missionary' },
+    label: { am: 'ብሔራዊ መልዕክተኛ', en: 'National Messenger / Evangelist' },
     scope: {
-      am: 'በዋናው ጽ/ቤት አማካይነት የሚላኩ',
-      en: 'Sent nationwide through the EKHC Head Office',
+      am: 'በዋናው ጽ/ቤት አማካይነት የሚሰማራ ወንጌላዊ ነው',
+      en: 'An evangelist deployed nationwide through the EKHC Head Office',
     },
     currentZone: 41,
     fiveYearPlan: 1000,
   },
   {
     key: 'international',
-    label: { am: 'ዓለም አቀፋዊ ሚስዮናዊ', en: 'International Missionary' },
+    label: { am: 'ዓለም አቀፍ መልዕክተኛ / ሚስዮናዊ', en: 'International Messenger / Missionary' },
     scope: {
-      am: 'ከኢትዮጵያ ውጪ የሚላኩ',
-      en: 'Sent outside Ethiopia',
+      am: 'ከኢትዮጵያ ውጪ የሚሰማራ ወንጌላዊ ነው',
+      en: 'A gospel messenger deployed outside Ethiopia',
     },
     currentZone: 2,
     fiveYearPlan: 17,
@@ -242,78 +261,78 @@ export const INCOME_GUIDELINES: GuidelineItem[] = [
   {
     id: 'inc-1',
     title: {
-      am: '1. የወንጌል ማኅበርተኛ ሳምንታዊና ወርሃዊ ክፍያ',
+      am: '1. ከወንጌል ማኅበርተኛ አባላት የሚሰበሰብ (በየወሩ / በየሳምንቱ)',
       en: '1. Weekly & Monthly Gospel Partner Contributions',
     },
     detail: {
-      am: 'በእያንዳንዱ አጥቢያ ቤ/ክርስቲያን የወንጌል ማኅበርተኛ በሳምንትና በወር ከሚያደርገው ቋሚ የገንዘብ ተሳትፎ የሚገኝ ገቢ።',
-      en: 'Regular weekly and monthly financial contributions from Gospel Ministry partner members in each local church.',
+      am: 'ከወንጌል ማኅበርተኛ አባላት በየሳምንቱና በየወሩ በቋሚነት የሚሰበሰብ ገቢ።',
+      en: 'Regular weekly and monthly financial contributions collected from Gospel Partner members.',
     },
   },
   {
     id: 'inc-2',
     title: {
-      am: '2. ከሁሉም ዘርፎች እና የገቢ ማስገኛ ክፍሎች 10% ገቢ',
+      am: '2. ከልዩ ልዩ ዘርፎች እና ገቢ ካላቸው ክፍሎች የሚገባ 10%',
       en: '2. 10% Allocation from All Church Sectors & Income Units',
     },
     detail: {
-      am: 'ከመደበኛ የአስተዳደር ዘርፍ 10%፣ ከሴቶች አገልግሎት 10%፣ ከወጣቶች አገልግሎት 10%፣ ከርህራሄና ህብረት አገልግሎት 10%፣ ከልማት ክፍል 10%፣ ከህፃናት አገልግሎት 10%፣ እንዲሁም ከሁሉም ገቢ ማስገኛ ክፍሎች 10%።',
-      en: '10% from Administration, Women’s Ministry, Youth Ministry, Mercy & Fellowship, Development Department, Children’s Ministry, and all income-generating units.',
+      am: 'ከአስተዳደር 10%፣ ከሴቶች 10%፣ ከወጣቶች 10%፣ ከመተሳሰብ ህብረት 10%፣ ከልማት 10%፣ ከልጆች አገልግሎት 10% እና ገቢ ካላቸው ዘርፎች ሁሉ የሚገባ።',
+      en: '10% from Administration, Women’s Ministry, Youth Ministry, Mutual Care Fellowship (Metasaseb), Development, Children’s Ministry, and all income-generating sectors.',
     },
   },
   {
     id: 'inc-3',
     title: {
-      am: '3. ከግለሰቦች እና ከተለያዩ ድርጅቶች የሚገኝ ልዩ ስጦታ',
-      en: '3. Donations from Individuals & Partner Organizations',
+      am: '3. ከተለያዩ ግለሰቦችና ድርጅት የተደረገ ድጋፍ',
+      en: '3. Support from Individuals & Partner Organizations',
     },
     detail: {
-      am: 'የወንጌልን አገልግሎት ለማስፋፋት ከተለያዩ አጋር ግለሰቦችና ድርጅቶች የሚሰበሰብ የገንዘብ ድጋፍ።',
-      en: 'Voluntary donations contributed by individuals and organizations supporting evangelism outreach.',
+      am: 'የወንጌልን አገልግሎት ለማስፋፋት ከተለያዩ ግለሰቦችና ድርጅቶች የተደረገ የገንዘብ ድጋፍ።',
+      en: 'Financial gifts and support contributed by various individuals and partner organizations.',
     },
   },
   {
     id: 'inc-4',
     title: {
-      am: '4. በየመዋቅሩ ከሚከበር የወንጌል በዓል 10% ገቢ',
+      am: '4. ከወንጌል በዓል ቀን የገባ 10% ለየመዋቅር ሁሉ',
       en: '4. 10% from Gospel Holiday Celebrations Across Structures',
     },
     detail: {
-      am: 'በአጥቢያ፣ በህብረትና በቀጠና መዋቅሮች ከሚከበረው የወንጌል በዓል ገቢ 10% ለወንጌል አገልግሎት ተመድቦ ይገባል።',
-      en: '10% of offerings collected during Gospel Holiday events across local churches, fellowships, and zone structures.',
+      am: 'በየመዋቅሩ ሁሉ ከሚከበር የወንጌል በዓል ቀን የሚገባ 10% ድርሻ።',
+      en: '10% of offerings collected on Gospel Holiday celebration days across every church structure.',
     },
   },
   {
     id: 'inc-5',
     title: {
-      am: '5. በዓመት አንድ ጊዜ ከሚካሄድ የወንጌል ኮንፈረንስ',
+      am: '5. ከዓመታዊ የወንጌል ኮንፈራንስ የገባ',
       en: '5. Annual Gospel Conference Offerings',
     },
     detail: {
-      am: 'በዓመት አንድ ጊዜ በሚዘጋጀው የወንጌል ኮንፈረንስ ላይ በሚሰበሰብ ስጦታና ቃል ኪዳን የሚገኝ ገቢ።',
+      am: 'ከዓመታዊ የወንጌል ኮንፈራንስ ላይ የሚሰበሰብ ስጦታና ገቢ።',
       en: 'Offerings and pledges gathered during the annual Gospel Ministry Conference.',
     },
   },
   {
     id: 'inc-6',
     title: {
-      am: '6. በወር አንድ ጊዜ የጌታ እራት ሥርዓት ሲፈጸም የሚሰበሰብ',
+      am: '6. በወር አንድ ጊዜ በጌታ እራት ዕለት የገባ',
       en: '6. Monthly Lord’s Supper Collection',
     },
     detail: {
-      am: 'በየወሩ የጌታ እራት (ቅዱስ ቁርባን) ሥርዓት በሚፈጸምበት ወቅት ለወንጌል ተልዕኮ የሚሰበሰብ ስጦታ።',
-      en: 'Monthly collection designated for Gospel missions during the Lord’s Supper service.',
+      am: 'በወር አንድ ጊዜ በጌታ እራት ዕለት ለወንጌል አገልግሎት የሚገባ ስጦታ።',
+      en: 'Once-a-month mission offering collected on the day of the Lord’s Supper.',
     },
   },
   {
     id: 'inc-7',
     title: {
-      am: '7. ከታላላቅ መንፈሳዊና ዓመታዊ በዓላት 10% ገቢ',
-      en: '7. 10% from Major Annual Holidays',
+      am: '7. በልዩ ልዩ በዓላት ቀን ከገባው 10% (መስከረም 1፣ ገና እና ስቅለት)',
+      en: '7. 10% from Major Annual Holidays (Meskerem 1, Genna, Good Friday)',
     },
     detail: {
-      am: 'ከመስከረም 1፣ ከገና (ልደት) እና ከስቅለት በዓላት ከሚሰበሰበው ገቢ 10% ለወንጌል አገልግሎት ይውላል።',
-      en: '10% of offerings collected on Meskerem 1 (New Year), Christmas (Genna), and Good Friday (Siklet).',
+      am: 'በልዩ ልዩ በዓላት ቀን—ለምሳሌ መስከረም 1፣ ገና እና የስቅለት በዓላት ጊዜ—ከገባው ገቢ 10%።',
+      en: '10% from special holiday offerings collected on Meskerem 1 (New Year), Genna (Christmas), and Siklet (Good Friday).',
     },
   },
 ];
@@ -322,61 +341,101 @@ export const EXPENSE_GUIDELINES: GuidelineItem[] = [
   {
     id: 'exp-1',
     title: {
-      am: '1. ለተከላ ጣቢያዎች ልዩ ድጋፍ',
-      en: '1. Planting Station Development Support',
+      am: '1. ለተከላ ጣቢያ የተደረገ ድጋፍ',
+      en: '1. Support for Church Planting Stations',
     },
     detail: {
-      am: 'የቤተክርስቲያን ህንጻ ግንባታና ጥገና፣ የመቃብር ቦታ ግዥ እንዲሁም አገልጋዮችን ለማስተማርና ለመቅጠር የሚውል ወጪ።',
-      en: 'Church building construction/support, burial land acquisition, and training/hiring local ministry workers at planting stations.',
+      am: 'ለምሳሌ፦ ቤተክርስቲያን መገንባት፣ መቃብር ቦታ መግዛት፣ አገልጋይ ማስተማር እና አገልጋይ መቅጠር።',
+      en: 'For example: building church facilities, purchasing burial land, training workers, and hiring local evangelists.',
     },
   },
   {
     id: 'exp-2',
     title: {
-      am: '2. ለወንጌላውያንና ለቤተሰቦቻቸው መደበኛና ልዩ ድጋፍ',
-      en: '2. Evangelist & Family Welfare Support',
+      am: '2. ለወንጌላዊውና ለቤተሰቡ የተደረገ ድጋፍ',
+      en: '2. Support for the Evangelist & Family',
     },
     detail: {
-      am: 'የሥልጠናና ትምህርት ወጪ፣ የአልባሳት፣ የስልክ፣ የሕክምና እና የትራንስፖርት ድጋፎች።',
-      en: 'Training, clothing, mobile/phone communication, medical care, and transportation expenses for evangelists and their families.',
+      am: 'ለምሳሌ፦ ለሥልጠና፣ ለአልባሳት፣ ለስልክ፣ ለሕክምና እና ለትራንስፖርት የሚውል ድጋፍ።',
+      en: 'For example: training, clothing, telephone communication, medical care, and transportation.',
     },
   },
   {
     id: 'exp-3',
     title: {
-      am: '3. ለወንጌል ሥርጭት ቡድኖችና ዘርፎች ድጋፍ',
-      en: '3. Outreach Teams & Sector Support',
+      am: '3. ለወንጌል ሥርጭት አገልግሎት ለተለያዩ ዘርፎች የተደረገ ድጋፍ',
+      en: '3. Evangelism Outreach Support Across Sectors',
     },
     detail: {
-      am: 'ለወንጌል ሥርጭት ቡድኖች፣ ለመዘምራን ህብረት እና ለሌሎች አጋር ዘርፎች የወንጌል እንቅስቃሴ የሚውል ድጋፍ።',
-      en: 'Support for evangelism outreach teams, choir fellowships, and partner ministry sectors engaged in gospel expansion.',
+      am: 'ለምሳሌ፦ ለወንጌል ሥርጭት ቡድን፣ ለመዘምራን ህብረት እና ለተለያዩ ዘርፎች የሚደረግ ድጋፍ።',
+      en: 'For example: support for gospel outreach teams, choir fellowships, and partner ministry sectors.',
     },
   },
   {
     id: 'exp-4',
     title: {
-      am: '4. ለጽ/ቤት የውስጥ አስተዳደር ወጪዎች',
-      en: '4. Internal Administrative Expenses',
+      am: '4. ለውስጥ አደረጃጀት የወጣ ወጪ',
+      en: '4. Internal Organizational & Administrative Expenses',
     },
     detail: {
-      am: 'የወንጌል አገልግሎት ክፍሉን ሥራ ለማስኬድ የሚያስፈልጉ የውስጥ አስተዳደራዊ ወጪዎች።',
-      en: 'Operational and internal administrative costs necessary to run the Gospel Ministry department.',
+      am: 'የወንጌል አገልግሎት ክፍሉን የውስጥ አደረጃጀት ለማስኬድ የወጣ ወጪ።',
+      en: 'Operational and internal organizational costs to run the Gospel Ministry structure.',
     },
   },
 ];
 
 export const THEOLOGICAL_FOUNDATION = {
   callingTitle: {
-    am: 'የቤተክርስቲያን ጥሪና ዓላማ (ኤፌ 2፡8-10 እና ማቴ 16፡18-19)',
-    en: 'The Calling & Mandate of the Church (Eph 2:8-10 & Matt 16:18-19)',
+    am: 'የቤ/ክያን ሕይወትና አገልግሎት መሰረታዊ አቋም (ኤፌ 2፡8-10)',
+    en: 'Foundational Stance on Church Life & Ministry (Eph 2:8-10)',
   },
   callingDescription: {
-    am: 'ወንጌልን በ1ኛ ቆሮ 9፡23 መሠረት በጽናት ለማስፋፋት ቤተክርስቲያን በጸጋ ለመልካም ሥራ የተጠራችና የመንግሥተ ሰማያት መክፈቻ የተሰጣት የክርስቶስ አካል ናት።',
-    en: 'Grounded in 1 Cor 9:23, the Church is saved by grace for good works (Eph 2:8-10) and entrusted with the keys of the Kingdom (Matt 16:18-19).',
+    am: 'ቤ/ክያን በዋናነት እንደ ጌታዋ አገልጋይ ናት (ማቴ 16፡18-19)።',
+    en: 'Above all, the Church is a servant just like her Lord (Matt 16:18-19 & Eph 2:8-10).',
   },
+  servantMeaningTitle: {
+    am: 'ቤ/ክያን አገልጋይ ናት ሲባል ምን ማለት ነው?',
+    en: 'What Does It Mean That the Church Is a Servant?',
+  },
+  servantMeaningPoints: [
+    {
+      am: 'እግዚ/ር ራሱ አገልጋይ እንደሆነ ታበስራለች',
+      en: 'She proclaims that God Himself is a servant',
+    },
+    {
+      am: 'ቤ/ክያን ራሷ አገልጋይ ናት',
+      en: 'The Church herself is a servant',
+    },
+    {
+      am: 'በቤ/ክያን ያሉ አባላት ሁሉ አገልጋዮች ናቸው',
+      en: 'All members in the Church are servants',
+    },
+    {
+      am: 'ከእግዚ/ር ልዩ ስጦታና ጥሪ ያላቸው አገልጋዮች ናቸው',
+      en: 'They are servants endowed with unique spiritual gifts and calling from God',
+    },
+  ] as BilingualText[],
+  whomChurchServesTitle: {
+    am: '3. ቤ/ክያን ማንን ታገለግላለች?',
+    en: '3. Whom Does the Church Serve?',
+  },
+  whomChurchServesPoints: [
+    {
+      am: 'በፍቅር ያገለገላትን እግዚ/ርንና ፈቃዱን ነው።',
+      en: 'God, who loved and served her, and His will.',
+    },
+    {
+      am: 'በጌታ ደም የተዋጁትን ቅዱሳንን ነው።',
+      en: 'The saints redeemed by the blood of the Lord.',
+    },
+    {
+      am: 'ገና በጌታ አምኖ ያልዳኑትን ነው።',
+      en: 'Those who have not yet believed in the Lord and been saved.',
+    },
+  ] as BilingualText[],
   messengerTitle: {
-    am: 'የወንጌል መልዕክተኞችና ሚስዮናውያን ሥልጣን (የሐዋ 15፡22)',
-    en: 'Evangelist, Believer, Messenger & Missionary Categories (Acts 15:22)',
+    am: 'መዋቅራዊ የቤ/ክያን ኃላፊነት (የሐዋ 15፡22) · የወንጌል መልዕክተኞችና ስምርት አስተዳደር',
+    en: 'Structural Church Responsibility (Acts 15:22) · Messengers & Deployment Governance',
   },
 };
 
@@ -384,52 +443,77 @@ export interface LocalCommitteeRole {
   role: BilingualText;
   count: string;
   responsibility: BilingualText;
+  subItems?: BilingualText[];
 }
 
 export const LOCAL_COMMITTEE_STRUCTURE: LocalCommitteeRole[] = [
   {
-    role: { am: 'ሰብሳቢ (የሽማግሌ ተወካይ)', en: 'Chairperson (Elder Representative)' },
+    role: { am: 'ሰብሳቢ — ከቤ/ክያን ሽማግሌዎች አንድ ተወካይ', en: 'Chairperson — 1 Elder Representative' },
     count: '1',
     responsibility: {
-      am: 'የአጥቢያው ሽማግሌዎች ጉባኤ ተወካይ ሆኖ የአጥቢያውን የወንጌል አገልግሎት ኮሚቴ ይመራል፤ ፈራሚ አባል ነው።',
-      en: 'Represents the Church Elders Board, chairs the local Gospel Ministry Committee, and acts as account signatory.',
+      am: 'ከቤተክርስቲያን ሽማግሌዎች ተወክሎ የአጥቢያውን የወንጌል አገልግሎት ኮሚቴ ይመራል፤ ከ3ቱ የባንክ ፈራሚዎች አንዱ ነው።',
+      en: 'Represents the Church Elders Board, chairs the local Gospel Ministry Committee, and serves as bank signatory.',
     },
   },
   {
-    role: { am: 'ጸሐፊ (የወንጌላውያን ተወካይ)', en: 'Secretary (Evangelists Representative)' },
+    role: { am: 'ጸሐፊ — ከወንጌላውያን አንድ አስተባባሪ', en: 'Secretary — 1 Evangelists Coordinator' },
     count: '1',
     responsibility: {
-      am: 'የወንጌላውያንን ተሳትፎና ሪፖርት ያስተባብራል፣ ቃለ ጉባኤ ይይዛል፤ ፈራሚ አባል ነው።',
-      en: 'Represents local evangelists, coordinates field reports and minutes, and acts as account signatory.',
+      am: 'ከወንጌላውያን መካከል አንድ አስተባባሪ ሆኖ ቃለ ጉባኤና ሪፖርቶችን ያቀናጃል፤ የባንክ ፈራሚ ነው።',
+      en: 'Represents evangelists as coordinator, maintains records/minutes, and serves as bank signatory.',
     },
   },
   {
-    role: { am: 'ገንዘብ ያዥ (ከሸክም ካላቸው ምዕመናን)', en: 'Treasurer (Burdened Member)' },
+    role: { am: 'ገንዘብ ያዥ — ከጉባኤ ሸክምና ጥሪ ያላቸው', en: 'Treasurer — Burdened & Called Member' },
     count: '1',
     responsibility: {
-      am: 'ገቢና ወጪን በታማኝነት ይይዛል፤ ከሰብሳቢና ጸሐፊ/ሂሳብ ሹም ጋር በ3 ፊርማ የባንክ ሂሳብ ያንቀሳቅሳል።',
-      en: 'Safeguards ministry funds and operates the 3-signatory church gospel mission bank account.',
+      am: 'ከጉባኤ አባላት ሸክምና ጥሪ ካላቸው ሶስት አባላት አንዱ ሆኖ ገንዘብን ይይዛል፤ በ3 ሰዎች ፊርማ የሚንቀሳቀስ የባንክ አካውንት ያንቀሳቅሳል።',
+      en: 'Selected among 3 burdened & called congregation members; operates the 3-signatory bank account.',
     },
   },
   {
-    role: { am: 'ሂሳብ ሹም (ከሸክም ካላቸው ምዕመናን)', en: 'Accountant (Burdened Member)' },
+    role: { am: 'ሒሳብ ሹም — ከጉባኤ ሸክምና ጥሪ ያላቸው', en: 'Accountant — Burdened & Called Member' },
     count: '1',
     responsibility: {
-      am: 'ደረሰኞችን፣ የ10% ድርሻዎችን እና ወርሃዊ የወጪ ሂሳብ መዝገቦችን በትክክል ይመዘግባል።',
-      en: 'Maintains ledger accuracy, verifies 10% sector allocations, and prepares financial reports.',
+      am: 'ከጉባኤ አባላት ሸክምና ጥሪ ካላቸው ሶስት አባላት አንዱ ሆኖ የ10% ድርሻዎችንና ደረሰኞችን ይመዘግባል።',
+      en: 'Selected among 3 burdened & called congregation members; audits ledgers and 10% sector allocations.',
     },
   },
   {
     role: {
-      am: 'አነቃቂ / አስተባባሪ — ጸሎት፣ ወንጌል ሥርጭትና ስጦታ',
-      en: 'Mobilizer — Prayer, Evangelism & Giving',
+      am: 'ሞብላይዘር — ከጉባኤ ሸክምና ጥሪ ያላቸው',
+      en: 'Mobilizer — Burdened & Called Member',
     },
     count: '1',
     responsibility: {
-      am: 'ምዕመናንን በጸሎት፣ በወንጌል ሥርጭት እና በፋይናንስ ስጦታ በቋሚነት ያነሳሳል።',
-      en: 'Mobilizes congregation members across prayer, evangelism outreach, and faithful gospel giving.',
+      am: 'ጉባኤውን በሚከተሉት 3 የአገልግሎት አቅጣጫዎች ያነሳሳል፦',
+      en: 'Mobilizes the congregation across 3 dedicated pillars:',
     },
+    subItems: [
+      { am: '1/ ለጸሎት አገልግሎት', en: '1/ Prayer Ministry' },
+      { am: '2/ ለሥርጭት አገልግሎት', en: '2/ Evangelism Outreach Ministry' },
+      { am: '3/ ለስጦታ አገልግሎት', en: '3/ Financial Giving Ministry' },
+    ],
   },
+];
+
+export const OFFICIAL_FELLOWSHIP_ORDER: string[] = [
+  'fel-mirab-abaya',
+  'fel-arbaminch',
+  'fel-daramalo',
+  'fel-gamo',
+  'fel-boroda',
+  'fel-kamba-hanika',
+  'fel-sirba-anko',
+  'fel-boko-balta',
+  'fel-tampi',
+  'fel-shele',
+  'fel-ale',
+  'fel-garda-marta',
+  'fel-bonke',
+  'fel-ezo',
+  'fel-digdo',
+  'fel-shochora',
 ];
 
 export const OFFICIAL_FELLOWSHIP_DEPLOYMENTS: Record<string, OfficialFellowshipDeployment> = {

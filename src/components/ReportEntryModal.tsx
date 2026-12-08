@@ -192,8 +192,8 @@ export const ReportEntryModal: React.FC<ReportEntryModalProps> = ({
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 {t(
                   lang,
-                  'የሪፖርት ዓመት (ከ2019 በፊት - ቀጣይ ዓመታት)',
-                  'Reporting Year (Pre-2019 to Future)'
+                  'የሪፖርት ዓመት',
+                  'Reporting Year'
                 )}
               </label>
               <select

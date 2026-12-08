@@ -5,17 +5,6 @@ import type { PlantingStation, QuarterKey } from '../types/mission';
 
 const QUARTERS: QuarterKey[] = ['Q1', 'Q2', 'Q3', 'Q4'];
 
-const LEGACY_STATION_QUARTERS: Record<string, QuarterKey> = {
-  'ps-1': 'Q1',
-  'ps-2': 'Q2',
-  'ps-3': 'Q3',
-  'ps-4': 'Q4',
-  'ps-5': 'Q1',
-  'ps-6': 'Q4',
-  'ps-7': 'Q2',
-  'ps-8': 'Q4',
-};
-
 export function resolveStationQuarter(station: PlantingStation): QuarterKey {
   if (
     station.startedQuarter === 'Q1' ||
@@ -25,7 +14,7 @@ export function resolveStationQuarter(station: PlantingStation): QuarterKey {
   ) {
     return station.startedQuarter;
   }
-  return LEGACY_STATION_QUARTERS[station.id] ?? 'Q1';
+  return 'Q1';
 }
 
 function parseNumericYear(year: string): number | null {
@@ -39,10 +28,6 @@ function parseNumericYear(year: string): number | null {
 export function sortChronologicalYears(years: string[]): string[] {
   const unique = Array.from(new Set(years.map((y) => y.trim()).filter(Boolean)));
   return unique.sort((a, b) => {
-    const isPreA = a === 'ከ2019 በፊት';
-    const isPreB = b === 'ከ2019 በፊት';
-    if (isPreA && !isPreB) return -1;
-    if (!isPreA && isPreB) return 1;
     const numA = parseNumericYear(a);
     const numB = parseNumericYear(b);
     if (numA !== null && numB !== null) return numA - numB;
@@ -52,10 +37,7 @@ export function sortChronologicalYears(years: string[]): string[] {
   });
 }
 
-function shortYearLabel(year: string, lang: AppLanguage): string {
-  if (year === 'ከ2019 በፊት') {
-    return lang === 'en' ? 'Pre-19' : 'ከ19 በፊት';
-  }
+function shortYearLabel(year: string): string {
   return year;
 }
 
@@ -171,7 +153,7 @@ export function buildStationGrowthAnalysis(
       qCounts[quarter] = added;
       runningCumulative += added;
 
-      const sYear = shortYearLabel(year, lang);
+      const sYear = shortYearLabel(year);
       const qTag = shortQuarterTag(quarter, lang);
       const shortLabel = `${sYear} ${qTag}`;
       const fullYear = txData(year, lang);
@@ -217,7 +199,7 @@ export function buildStationGrowthAnalysis(
     annualSeries.push({
       year,
       yearLabel: txData(year, lang),
-      shortYear: shortYearLabel(year, lang),
+      shortYear: shortYearLabel(year),
       q1: qCounts.Q1,
       q2: qCounts.Q2,
       q3: qCounts.Q3,

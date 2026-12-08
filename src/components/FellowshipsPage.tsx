@@ -10,7 +10,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { Fellowship, MissionStoreData, QuarterKey } from '../types/mission';
+import type {
+  Fellowship,
+  MissionPlanDocument,
+  MissionStoreData,
+  Missionary,
+  MissionaryCategory,
+  QuarterKey,
+} from '../types/mission';
 import {
   aggregateFellowships,
   countMissionariesByGender,
@@ -23,27 +30,46 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { t, txData } from '../i18n/translations';
 import { OFFICIAL_FELLOWSHIP_DEPLOYMENTS } from '../data/ministryCharterData';
+import { PlanExecutionWorkspace } from './PlanExecutionWorkspace';
 
 interface FellowshipsPageProps {
   data: MissionStoreData;
+  selectedYear: string;
+  availableYears: string[];
+  onYearChange: (year: string) => void;
   scopedFellowshipId?: string;
   focusedFellowshipId: string | null;
   onSelectFellowship: (id: string) => void;
   onAddFellowship: (fellowship: Omit<Fellowship, 'id'>) => string;
   onUpdateFellowship: (id: string, patch: Partial<Fellowship>) => void;
   onDeleteFellowship: (id: string) => void;
+  onAddMissionary: (m: Omit<Missionary, 'id'>) => string;
+  onUpdateMissionary: (id: string, patch: Partial<Missionary>) => void;
+  onDeleteMissionary: (id: string) => void;
+  onUpsertPlan: (
+    plan: Omit<MissionPlanDocument, 'id' | 'updatedAt'> & { id?: string }
+  ) => string;
+  onDeletePlan: (planId: string) => void;
   onOpenMissionaryProfile: (missionaryId: string) => void;
   onOpenReportModal?: (missionaryId?: string, quarter?: QuarterKey) => void;
 }
 
 export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
   data,
+  selectedYear,
+  availableYears,
+  onYearChange,
   scopedFellowshipId,
   focusedFellowshipId,
   onSelectFellowship,
   onAddFellowship,
   onUpdateFellowship,
   onDeleteFellowship,
+  onAddMissionary,
+  onUpdateMissionary,
+  onDeleteMissionary,
+  onUpsertPlan,
+  onDeletePlan,
   onOpenMissionaryProfile,
   onOpenReportModal,
 }) => {
@@ -62,11 +88,32 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
   const [churchesTextarea, setChurchesTextarea] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Missionary Add/Edit/Delete inside active fellowship
+  const [showMisModal, setShowMisModal] = useState(false);
+  const [editingMis, setEditingMis] = useState<Missionary | null>(null);
+  const [confirmDeleteMis, setConfirmDeleteMis] = useState<Missionary | null>(null);
+  const [misForm, setMisForm] = useState<Omit<Missionary, 'id'>>({
+    fullName: '',
+    gender: 'male',
+    category: 'regional',
+    sendingFellowshipId: '',
+    sendingChurchName: '',
+    fieldLocation: '',
+    startYear: selectedYear,
+    phone: '',
+    educationLevel: '',
+    serviceStatus: 'በአገልግሎት ላይ',
+    requiredMonthlySalary: 0,
+    actualMonthlySalary: 0,
+    zoneMonthlySupplement: 0,
+    notes: '',
+  });
+
   const [form, setForm] = useState<Omit<Fellowship, 'id'>>({
     name: '',
     zoneArea: '',
     coordinatorName: '',
-    localChurches: ['ዋና አጥቢያ'],
+    localChurches: [],
     totalMembers: { male: 0, female: 0 },
     gospelMinistryMembers: { male: 0, female: 0 },
     activePayingMembers: { male: 0, female: 0 },
@@ -179,7 +226,7 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
   };
 
   const handleRemoveChurch = (churchName: string) => {
-    if (!activeFellowship || activeFellowship.localChurches.length <= 1) return;
+    if (!activeFellowship) return;
     onUpdateFellowship(activeFellowship.id, {
       localChurches: activeFellowship.localChurches.filter((c) => c !== churchName),
     });
@@ -191,7 +238,7 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
       name: '',
       zoneArea: '',
       coordinatorName: '',
-      localChurches: ['ዋና አጥቢያ'],
+      localChurches: [],
       totalMembers: { male: 0, female: 0 },
       gospelMinistryMembers: { male: 0, female: 0 },
       activePayingMembers: { male: 0, female: 0 },
@@ -228,7 +275,7 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
       .filter(Boolean);
     const payload: Omit<Fellowship, 'id'> = {
       ...form,
-      localChurches: parsedChurches.length > 0 ? parsedChurches : form.localChurches,
+      localChurches: parsedChurches,
     };
     if (editingFel) {
       onUpdateFellowship(editingFel.id, payload);
@@ -267,6 +314,64 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
     if (remaining[0]) {
       onSelectFellowship(remaining[0].id);
     }
+  };
+
+  const openAddMisModal = () => {
+    if (!activeFellowship) return;
+    setEditingMis(null);
+    setMisForm({
+      fullName: '',
+      gender: 'male',
+      category: 'regional',
+      sendingFellowshipId: activeFellowship.id,
+      sendingChurchName: activeFellowship.localChurches[0] || '',
+      fieldLocation: '',
+      startYear: selectedYear,
+      phone: '',
+      educationLevel: '',
+      serviceStatus: 'በአገልግሎት ላይ',
+      requiredMonthlySalary: 0,
+      actualMonthlySalary: 0,
+      zoneMonthlySupplement: 0,
+      notes: '',
+    });
+    setShowMisModal(true);
+  };
+
+  const openEditMisModal = (m: Missionary) => {
+    setEditingMis(m);
+    setMisForm({
+      fullName: m.fullName,
+      gender: m.gender,
+      category: m.category,
+      sendingFellowshipId: m.sendingFellowshipId,
+      sendingChurchName: m.sendingChurchName,
+      fieldLocation: m.fieldLocation,
+      startYear: m.startYear,
+      phone: m.phone,
+      educationLevel: m.educationLevel || '',
+      serviceStatus: m.serviceStatus || 'በአገልግሎት ላይ',
+      requiredMonthlySalary: m.requiredMonthlySalary,
+      actualMonthlySalary: m.actualMonthlySalary,
+      zoneMonthlySupplement: m.zoneMonthlySupplement,
+      notes: m.notes,
+    });
+    setShowMisModal(true);
+  };
+
+  const handleSaveMis = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!misForm.fullName.trim() || !activeFellowship) return;
+    const payload: Omit<Missionary, 'id'> = {
+      ...misForm,
+      sendingFellowshipId: isScoped ? activeFellowship.id : misForm.sendingFellowshipId || activeFellowship.id,
+    };
+    if (editingMis) {
+      onUpdateMissionary(editingMis.id, payload);
+    } else {
+      onAddMissionary(payload);
+    }
+    setShowMisModal(false);
   };
 
   const maleLabel = t(lang, 'ወንድ', 'Male');
@@ -492,11 +597,11 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                           {txData(f.name, lang)}
                         </button>
                         <div className="text-[11px] text-slate-500">
-                          {txData(f.zoneArea, lang)}
+                          {txData(f.zoneArea, lang) || '-'}
                         </div>
                       </td>
                       <td className="px-3 py-3 text-slate-700">
-                        {txData(f.coordinatorName, lang)}
+                        {txData(f.coordinatorName, lang) || '-'}
                       </td>
                       <td className="px-3 py-3 text-right font-num text-slate-700">
                         {f.localChurches.length}
@@ -605,9 +710,13 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                           <div className="text-sm font-bold text-slate-900">
                             {txData(fel.name, lang)}
                           </div>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            {txData(fel.zoneArea, lang)} · {txData(fel.coordinatorName, lang)}
-                          </div>
+                          {(fel.zoneArea || fel.coordinatorName) && (
+                            <div className="text-xs text-slate-500 mt-0.5">
+                              {[txData(fel.zoneArea, lang), txData(fel.coordinatorName, lang)]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </div>
+                          )}
                         </div>
                         <span className="text-xs font-num font-bold text-emerald-800 whitespace-nowrap">
                           {sent.total} {t(lang, 'ሚሽነሪ', 'Missionaries')}
@@ -644,16 +753,18 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                 <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-200">
                     <div>
-                      <div className="text-xs font-semibold text-emerald-800">
-                        {txData(activeFellowship.zoneArea, lang)}
-                      </div>
+                      {activeFellowship.zoneArea && (
+                        <div className="text-xs font-semibold text-emerald-800">
+                          {txData(activeFellowship.zoneArea, lang)}
+                        </div>
+                      )}
                       <h2 className="text-xl font-bold text-slate-900 mt-0.5">
                         {txData(activeFellowship.name, lang)}
                       </h2>
                       <div className="mt-1 text-xs text-slate-500">
                         {t(lang, 'የሕብረቱ አስተባባሪ፦', 'Fellowship Coordinator:')}{' '}
                         <strong className="text-slate-700">
-                          {txData(activeFellowship.coordinatorName, lang)}
+                          {txData(activeFellowship.coordinatorName, lang) || '-'}
                         </strong>
                       </div>
                     </div>
@@ -733,6 +844,12 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                             </div>
                             <div className="font-bold text-slate-900 mt-0.5">
                               {official.regional}
+                              {official.genderBreakdown && (
+                                <span className="text-[11px] font-normal text-slate-500 ml-1">
+                                  ({maleLabel[0]} {official.genderBreakdown.regional.male} ·{' '}
+                                  {femaleLabel[0]} {official.genderBreakdown.regional.female})
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="rounded-lg bg-white border border-slate-200/80 px-3 py-2">
@@ -741,6 +858,12 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                             </div>
                             <div className="font-bold text-slate-900 mt-0.5">
                               {official.national}
+                              {official.genderBreakdown && (
+                                <span className="text-[11px] font-normal text-slate-500 ml-1">
+                                  ({maleLabel[0]} {official.genderBreakdown.national.male} ·{' '}
+                                  {femaleLabel[0]} {official.genderBreakdown.national.female})
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="rounded-lg bg-white border border-slate-200/80 px-3 py-2">
@@ -749,6 +872,12 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                             </div>
                             <div className="font-bold text-slate-900 mt-0.5">
                               {official.international}
+                              {official.genderBreakdown && (
+                                <span className="text-[11px] font-normal text-slate-500 ml-1">
+                                  ({maleLabel[0]} {official.genderBreakdown.international.male} ·{' '}
+                                  {femaleLabel[0]} {official.genderBreakdown.international.female})
+                                </span>
+                              )}
                             </div>
                           </div>
                           <div className="rounded-lg bg-white border border-slate-200/80 px-3 py-2">
@@ -890,70 +1019,78 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                     )}
 
                     <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-                      {activeFellowship.localChurches.map((ch, idx) => {
-                        const churchMissionaries = sentMissionaries.filter(
-                          (m) =>
-                            m.sendingChurchName === ch ||
-                            (ch === 'ብርብር ከተማ ቃለ ሕይወት ቤተክርስቲያን አጥቢያ' &&
-                              m.sendingChurchName.startsWith('ብርብር ቃለ ሕይወት ቤተ ክርስቲያን'))
-                        );
-                        const isEditingRow = editingChurchIdx === idx;
-                        return (
-                          <div
-                            key={`${ch}-${idx}`}
-                            className="px-4 py-2.5 flex items-center justify-between gap-3 bg-white text-xs"
-                          >
-                            {isEditingRow ? (
-                              <div className="flex-1 flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  value={editingChurchValue}
-                                  onChange={(e) => setEditingChurchValue(e.target.value)}
-                                  className="flex-1 min-h-[36px] rounded border border-emerald-600 px-2.5 text-xs"
-                                  autoFocus
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveEditChurch(idx)}
-                                  className="min-h-[34px] px-3 rounded bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>{t(lang, 'አስቀምጥ', 'Save')}</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingChurchIdx(null)}
-                                  className="min-h-[34px] px-2.5 rounded border border-slate-200 text-xs text-slate-600"
-                                >
-                                  {t(lang, 'ተው', 'Cancel')}
-                                </button>
-                              </div>
-                            ) : (
-                              <>
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="font-num text-[11px] font-semibold text-slate-400 w-5">
-                                    {idx + 1}.
-                                  </span>
-                                  <Building2 className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
-                                  <span className="font-semibold text-slate-800 truncate">
-                                    {txData(ch, lang)}
-                                  </span>
-                                  <span className="text-slate-400">·</span>
-                                  <span className="text-slate-500 font-num whitespace-nowrap">
-                                    {churchMissionaries.length}{' '}
-                                    {t(lang, 'ሚሽነሪዎች', 'Missionaries')}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1 shrink-0">
+                      {activeFellowship.localChurches.length === 0 ? (
+                        <div className="px-4 py-6 text-center text-xs text-slate-500 bg-white">
+                          {t(
+                            lang,
+                            'እስካሁን የተመዘገበ አጥቢያ የለም። ከታች አዲስ አጥቢያ ማከል ይችላሉ።',
+                            'No local churches recorded yet. You can add a local church below.'
+                          )}
+                        </div>
+                      ) : (
+                        activeFellowship.localChurches.map((ch, idx) => {
+                          const churchMissionaries = sentMissionaries.filter(
+                            (m) =>
+                              m.sendingChurchName === ch ||
+                              (ch === 'ብርብር ከተማ ቃለ ሕይወት ቤተክርስቲያን አጥቢያ' &&
+                                m.sendingChurchName.startsWith('ብርብር ቃለ ሕይወት ቤተ ክርስቲያን'))
+                          );
+                          const isEditingRow = editingChurchIdx === idx;
+                          return (
+                            <div
+                              key={`${ch}-${idx}`}
+                              className="px-4 py-2.5 flex items-center justify-between gap-3 bg-white text-xs"
+                            >
+                              {isEditingRow ? (
+                                <div className="flex-1 flex items-center gap-2">
+                                  <input
+                                    type="text"
+                                    value={editingChurchValue}
+                                    onChange={(e) => setEditingChurchValue(e.target.value)}
+                                    className="flex-1 min-h-[36px] rounded border border-emerald-600 px-2.5 text-xs"
+                                    autoFocus
+                                  />
                                   <button
                                     type="button"
-                                    onClick={() => handleStartEditChurch(idx, ch)}
-                                    className="p-1.5 text-slate-500 hover:text-emerald-800 rounded"
-                                    title={t(lang, 'የአጥቢያ ስም አርም', 'Edit local church name')}
+                                    onClick={() => handleSaveEditChurch(idx)}
+                                    className="min-h-[34px] px-3 rounded bg-emerald-800 text-white text-xs font-semibold inline-flex items-center gap-1"
                                   >
-                                    <Edit3 className="w-3.5 h-3.5" />
+                                    <Check className="w-3.5 h-3.5" />
+                                    <span>{t(lang, 'አስቀምጥ', 'Save')}</span>
                                   </button>
-                                  {activeFellowship.localChurches.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingChurchIdx(null)}
+                                    className="min-h-[34px] px-2.5 rounded border border-slate-200 text-xs text-slate-600"
+                                  >
+                                    {t(lang, 'ተው', 'Cancel')}
+                                  </button>
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <span className="font-num text-[11px] font-semibold text-slate-400 w-5">
+                                      {idx + 1}.
+                                    </span>
+                                    <Building2 className="w-3.5 h-3.5 text-emerald-800 shrink-0" />
+                                    <span className="font-semibold text-slate-800 truncate">
+                                      {txData(ch, lang)}
+                                    </span>
+                                    <span className="text-slate-400">·</span>
+                                    <span className="text-slate-500 font-num whitespace-nowrap">
+                                      {churchMissionaries.length}{' '}
+                                      {t(lang, 'ሚሽነሪዎች', 'Missionaries')}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditChurch(idx, ch)}
+                                      className="p-1.5 text-slate-500 hover:text-emerald-800 rounded"
+                                      title={t(lang, 'የአጥቢያ ስም አርም', 'Edit local church name')}
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveChurch(ch)}
@@ -962,13 +1099,13 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
-                                  )}
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
 
                     <form onSubmit={handleAddChurch} className="flex gap-2">
@@ -995,7 +1132,7 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
 
                 {/* Sent Missionaries from this Fellowship */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <Users className="w-4 h-4 text-emerald-800" />
                       <span>
@@ -1006,6 +1143,14 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                         )}
                       </span>
                     </h3>
+                    <button
+                      type="button"
+                      onClick={openAddMisModal}
+                      className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#0f2922] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#163b31] whitespace-nowrap"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{t(lang, 'አዲስ ሚሽነሪ ጨምር', 'Add Missionary')}</span>
+                    </button>
                   </div>
 
                   {sentMissionaries.length === 0 ? (
@@ -1057,11 +1202,9 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                             <th className="text-left font-semibold px-3 py-2.5 whitespace-nowrap">
                               {t(lang, 'ማስታወሻ', 'Notes')}
                             </th>
-                            {onOpenReportModal && (
-                              <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">
-                                {t(lang, 'ሪፖርት', 'Report')}
-                              </th>
-                            )}
+                            <th className="text-right font-semibold px-3 py-2.5 whitespace-nowrap">
+                              {t(lang, 'እርምጃ', 'Actions')}
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1122,17 +1265,35 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                                 <td className="px-3 py-2.5 text-slate-600 min-w-[120px]">
                                   {txData(m.notes, lang) || '-'}
                                 </td>
-                                {onOpenReportModal && (
-                                  <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1">
+                                    {onOpenReportModal && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenReportModal(m.id, 'Q1')}
+                                        className="min-h-[30px] px-2 py-1 rounded-md border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                                      >
+                                        {t(lang, 'ሪፖርት', 'Report')}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
-                                      onClick={() => onOpenReportModal(m.id, 'Q1')}
-                                      className="min-h-[32px] px-2.5 py-1 rounded-md border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                                      onClick={() => openEditMisModal(m)}
+                                      className="p-1.5 text-slate-500 hover:text-emerald-800 rounded"
+                                      title={t(lang, 'አርም', 'Edit')}
                                     >
-                                      {t(lang, 'ሪፖርት አስገባ', 'Add Report')}
+                                      <Edit3 className="w-3.5 h-3.5" />
                                     </button>
-                                  </td>
-                                )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteMis(m)}
+                                      className="p-1.5 text-slate-400 hover:text-red-700 rounded"
+                                      title={t(lang, 'ሰርዝ', 'Delete')}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
                               </tr>
                             );
                           })}
@@ -1172,6 +1333,22 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                     </div>
                   )}
                 </div>
+
+                {/* Fellowship Plan & Execution Workspace (Syncs Directly to Zone Coordinator) */}
+                <PlanExecutionWorkspace
+                  mode="fellowship"
+                  fellowships={data.fellowships}
+                  activeFellowshipId={activeFellowship.id}
+                  plans={data.plans || []}
+                  selectedYear={selectedYear}
+                  availableYears={availableYears}
+                  onYearChange={onYearChange}
+                  onUpsertPlan={onUpsertPlan}
+                  onDeletePlan={onDeletePlan}
+                  canEdit={true}
+                  canDelete={true}
+                  preparedByDefault={activeFellowship.coordinatorName}
+                />
               </>
             )}
           </div>
@@ -1282,8 +1459,8 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                   onChange={(e) => setChurchesTextarea(e.target.value)}
                   placeholder={t(
                     lang,
-                    'ቦንጋ ቃለ ሕይወት አጥቢያ\nዋጫ ቃለ ሕይወት አጥቢያ',
-                    'Bonga Kale Heywet Local Church\nWacha Kale Heywet Local Church'
+                    'የአጥቢያ ስሞችን ያስገቡ',
+                    'Enter local church names'
                   )}
                   className="w-full rounded-lg border border-slate-300 p-3 text-xs focus:border-emerald-700 focus:outline-none"
                 />
@@ -1356,6 +1533,237 @@ export const FellowshipsPage: React.FC<FellowshipsPageProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Missionary Modal inside Fellowship */}
+      {showMisModal && activeFellowship && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-xs sm:p-4">
+          <div className="w-full sm:max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="sticky top-0 bg-white px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                {editingMis
+                  ? t(lang, 'የሚሽነሪ መረጃ አርም', 'Edit Missionary')
+                  : t(lang, 'አዲስ ሚሽነሪ መዝግብ', 'Register New Missionary')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowMisModal(false)}
+                className="p-2 rounded-lg text-slate-400 hover:bg-slate-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveMis} className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ሙሉ ስም', 'Full Name')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={misForm.fullName}
+                    onChange={(e) => setMisForm({ ...misForm, fullName: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ጾታ', 'Sex')}
+                  </label>
+                  <select
+                    value={misForm.gender}
+                    onChange={(e) =>
+                      setMisForm({ ...misForm, gender: e.target.value as 'male' | 'female' })
+                    }
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                  >
+                    <option value="male">{t(lang, 'ወንድ', 'Male')}</option>
+                    <option value="female">{t(lang, 'ሴት', 'Female')}</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'የሚሽነሪ ምድብ', 'Category')}
+                  </label>
+                  <select
+                    value={misForm.category}
+                    onChange={(e) =>
+                      setMisForm({ ...misForm, category: e.target.value as MissionaryCategory })
+                    }
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm bg-white"
+                  >
+                    <option value="international">{getCategoryLabel('international', lang)}</option>
+                    <option value="national">{getCategoryLabel('national', lang)}</option>
+                    <option value="regional">{getCategoryLabel('regional', lang)}</option>
+                    <option value="local">{getCategoryLabel('local', lang)}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ያሉበት ክልል / የአገልግሎት ቦታ', 'Region / Field Location')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={misForm.fieldLocation}
+                    onChange={(e) => setMisForm({ ...misForm, fieldLocation: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ላኪ አካል / አጥቢያ', 'Sending Body / Church')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    list="fel-local-churches-list"
+                    value={misForm.sendingChurchName}
+                    onChange={(e) => setMisForm({ ...misForm, sendingChurchName: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                  <datalist id="fel-local-churches-list">
+                    {activeFellowship.localChurches.map((ch) => (
+                      <option key={ch} value={ch} />
+                    ))}
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ስልክ ቁጥር', 'Phone')}
+                  </label>
+                  <input
+                    type="text"
+                    value={misForm.phone}
+                    onChange={(e) => setMisForm({ ...misForm, phone: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm font-num"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'የትምህርት ደረጃ', 'Education')}
+                  </label>
+                  <input
+                    type="text"
+                    value={misForm.educationLevel || ''}
+                    onChange={(e) => setMisForm({ ...misForm, educationLevel: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ወርሃዊ ድጋፍ (ብር)', 'Monthly Support (ETB)')}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={misForm.actualMonthlySalary}
+                    onChange={(e) =>
+                      setMisForm({
+                        ...misForm,
+                        actualMonthlySalary: parseInt(e.target.value || '0', 10) || 0,
+                      })
+                    }
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm font-num"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'የተሰማሩበት ቀን', 'Deployed Date')}
+                  </label>
+                  <input
+                    type="text"
+                    value={misForm.startYear}
+                    onChange={(e) => setMisForm({ ...misForm, startYear: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ሁኔታ', 'Status')}
+                  </label>
+                  <input
+                    type="text"
+                    value={misForm.serviceStatus || 'በአገልግሎት ላይ'}
+                    onChange={(e) => setMisForm({ ...misForm, serviceStatus: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    {t(lang, 'ማስታወሻ', 'Notes')}
+                  </label>
+                  <input
+                    type="text"
+                    value={misForm.notes}
+                    onChange={(e) => setMisForm({ ...misForm, notes: e.target.value })}
+                    className="w-full min-h-[42px] rounded-lg border border-slate-300 px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMisModal(false)}
+                  className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+                >
+                  {t(lang, 'ሰርዝ', 'Cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[42px] px-5 py-2 rounded-lg bg-[#0f2922] text-xs font-semibold text-white"
+                >
+                  {t(lang, 'አስቀምጥ', 'Save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Missionary Confirmation */}
+      {confirmDeleteMis && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              {t(lang, 'ሚሽነሪውን ለመሰረዝ እርግጠኛ ነዎት?', 'Delete this missionary?')}
+            </h3>
+            <p className="text-xs text-slate-600">{txData(confirmDeleteMis.fullName, lang)}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMis(null)}
+                className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                {t(lang, 'ተመለስ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteMissionary(confirmDeleteMis.id);
+                  setConfirmDeleteMis(null);
+                }}
+                className="min-h-[38px] px-4 rounded-lg bg-red-700 text-xs font-semibold text-white"
+              >
+                {t(lang, 'አዎ፣ ሰርዝ', 'Yes, Delete')}
+              </button>
+            </div>
           </div>
         </div>
       )}

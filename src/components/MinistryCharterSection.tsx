@@ -7,6 +7,7 @@ import {
   Landmark,
   ShieldCheck,
   Target,
+  Users,
   Wallet,
 } from 'lucide-react';
 import {
@@ -31,7 +32,10 @@ import {
   HISTORICAL_MILESTONES,
   INCOME_GUIDELINES,
   LOCAL_COMMITTEE_STRUCTURE,
+  OFFICIAL_FELLOWSHIP_DEPLOYMENTS,
+  OFFICIAL_FELLOWSHIP_ORDER,
   THEOLOGICAL_FOUNDATION,
+  UNITY_EXHORTATION,
   ZONE_DEPLOYMENT_TOTALS,
 } from '../data/ministryCharterData';
 
@@ -50,7 +54,11 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
           </div>
           <div>
             <div className="text-[11px] font-semibold text-emerald-800">
-              {t(lang, '1ኛ ቆሮ 9፡23 · የፋይናንስ እና የአጥቢያ ኮሚቴ መመሪያ', '1 Cor 9:23 · Financial & Local Committee Guidelines')}
+              {t(
+                lang,
+                '1ኛ ቆሮ 9፡23 · የፋይናንስ እና የአጥቢያ ኮሚቴ መመሪያ',
+                '1 Cor 9:23 · Financial & Local Committee Guidelines'
+              )}
             </div>
             <h2 className="text-base font-bold text-slate-900 mt-0.5">
               {t(
@@ -82,9 +90,11 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
             <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h3 className="text-sm font-bold text-emerald-900">
-                  {t(lang, 'ሀ. የገቢ አሰባሰብ መመሪያ (7 ምንጮች)', 'A. Income Mobilization Rules (7 Sources)')}
+                  {t(lang, 'ገቢን በሚመለከት (7 ምንጮች)', 'A. Income Mobilization Rules (7 Sources)')}
                 </h3>
-                <span className="text-[11px] font-semibold text-slate-500 font-num">10% · 1 Cor 9:23</span>
+                <span className="text-[11px] font-semibold text-slate-500 font-num">
+                  10% · 1 Cor 9:23
+                </span>
               </div>
               <div className="divide-y divide-slate-100">
                 {INCOME_GUIDELINES.map((item) => (
@@ -102,7 +112,7 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
             <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h3 className="text-sm font-bold text-amber-900">
-                  {t(lang, 'ለ. የወጪ አጠቃቀም መመሪያ (4 ዘርፎች)', 'B. Expense Allocation Rules (4 Areas)')}
+                  {t(lang, 'ወጪን በሚመለከት (4 ዘርፎች)', 'B. Expense Allocation Rules (4 Areas)')}
                 </h3>
                 <span className="text-[11px] font-semibold text-slate-500">
                   {t(lang, 'ተልዕኮ ተኮር', 'Mission Priority')}
@@ -130,7 +140,7 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
                   <span>
                     {t(
                       lang,
-                      'የአጥቢያ የወንጌል አገልግሎት ኮሚቴ አወቃቀር እና የ3 ፈራሚ የባንክ ሂሳብ መመሪያ',
+                      'የአጥቢያ የወንጌል አገልግሎት ኮሚቴ አመሠራረት እና የ3 ፈራሚ ባንክ አካውንት መመሪያ',
                       'Local Church Gospel Ministry Committee & 3-Signatory Bank Account Rule'
                     )}
                   </span>
@@ -138,13 +148,17 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
                 <p className="text-xs text-slate-500 mt-0.5">
                   {t(
                     lang,
-                    '1 የሽማግሌ ተወካይ (ሰብሳቢ) + 1 የወንጌላውያን ተወካይ (ጸሐፊ) + 3 ሸክም ያላቸው ምዕመናን (5 አባላት)',
-                    '1 Elder Representative (Chair) + 1 Evangelists Representative (Secretary) + 3 Burdened Members (5 Total)'
+                    'ከቤ/ክያን ሽማግሌዎች 1 ተወካይ (ሰብሳቢ) + ከወንጌላውያን 1 አስተባባሪ (ጸሐፊ) + ከጉባኤ ሸክምና ጥሪ ያላቸው 3 አባላት (ገንዘብ ያዥ፣ ሒሳብ ሹም፣ ሞብላይዘር)',
+                    '1 Elder Representative (Chair) + 1 Evangelists Coordinator (Secretary) + 3 Burdened Congregation Members (Treasurer, Accountant, Mobilizer)'
                   )}
                 </p>
               </div>
               <span className="text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0">
-                {t(lang, '3 ፈራሚዎች · የራሱ የባንክ አካውንት', '3 Signatories · Dedicated Account')}
+                {t(
+                  lang,
+                  'ከነዚህ ውስጥ በ3 ሰዎች ፊርማ የሚንቀሳቀስ ባንክ አካውንት',
+                  'Bank Account Operated by 3 Signatories'
+                )}
               </span>
             </div>
 
@@ -163,6 +177,13 @@ export const IncomeExpenseAndCommitteePanel: React.FC<{ defaultExpanded?: boolea
                   <p className="text-[11px] text-slate-600 leading-relaxed">
                     {member.responsibility[lang]}
                   </p>
+                  {member.subItems && member.subItems.length > 0 && (
+                    <ul className="pt-1 space-y-0.5 text-[11px] font-semibold text-emerald-900">
+                      {member.subItems.map((sub, sIdx) => (
+                        <li key={sIdx}>{sub[lang]}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               ))}
             </div>
@@ -189,10 +210,13 @@ export const MinistryCharterSection: React.FC = () => {
   const africaTotal = GLOBAL_MISSION_AFRICA.reduce((sum, c) => sum + c.families, 0);
   const asiaTotal = GLOBAL_MISSION_ASIA.reduce((sum, c) => sum + c.families, 0);
 
+  const maleShort = t(lang, 'ወ', 'M');
+  const femaleShort = t(lang, 'ሴ', 'F');
+
   return (
     <div className="space-y-6">
-      {/* 1. Motto & Heritage Hero */}
-      <section className="rounded-2xl border border-slate-200 bg-[#0f2922] text-white p-5 sm:p-7">
+      {/* 1. Motto, Scripture & Unity Exhortation */}
+      <section className="rounded-2xl border border-slate-200 bg-[#0f2922] text-white p-5 sm:p-7 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
             <div className="text-xs font-semibold text-amber-300">
@@ -246,6 +270,16 @@ export const MinistryCharterSection: React.FC = () => {
               <div className="text-xl font-bold font-num text-white mt-0.5">
                 {formatNumber(ZONE_DEPLOYMENT_TOTALS.ekhcGlobalMissionaries)}
               </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs">
+          <p className="text-emerald-50 leading-relaxed">{UNITY_EXHORTATION.text[lang]}</p>
+          <div className="text-amber-300 font-semibold shrink-0 md:text-right">
+            <div>{UNITY_EXHORTATION.verseRef[lang]}</div>
+            <div className="text-[11px] text-amber-100 font-normal">
+              {UNITY_EXHORTATION.verseQuote[lang]}
             </div>
           </div>
         </div>
@@ -390,7 +424,7 @@ export const MinistryCharterSection: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">{milestone.summary[lang]}</p>
                 {milestone.highlights.map((h, i) => (
-                  <div key={i} className="text-[11px] font-medium text-slate-700 pl-3">
+                  <div key={i} className="text-[11px] font-medium text-slate-700 pl-3 leading-relaxed">
                     — {h[lang]}
                   </div>
                 ))}
@@ -481,23 +515,55 @@ export const MinistryCharterSection: React.FC = () => {
         </section>
       </div>
 
-      {/* 4. Theological Calling & Messenger Mandate */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      {/* 4. Theological Stance on Church Life & Ministry + Messenger Governance */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Landmark className="w-4 h-4 text-emerald-800 shrink-0" />
               <span>{THEOLOGICAL_FOUNDATION.callingTitle[lang]}</span>
             </h2>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+            <p className="text-xs font-semibold text-emerald-800 mt-1">
               {THEOLOGICAL_FOUNDATION.callingDescription[lang]}
             </p>
           </div>
-          <div className="text-xs font-bold text-emerald-800 whitespace-nowrap shrink-0">
+          <div className="text-xs font-bold text-slate-700 whitespace-nowrap shrink-0">
             {THEOLOGICAL_FOUNDATION.messengerTitle[lang]}
           </div>
         </div>
 
+        {/* Servant Identity & Whom the Church Serves */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <h3 className="text-xs font-bold text-emerald-900">
+              {THEOLOGICAL_FOUNDATION.servantMeaningTitle[lang]}
+            </h3>
+            <ul className="space-y-1.5 text-xs text-slate-700">
+              {THEOLOGICAL_FOUNDATION.servantMeaningPoints.map((pt, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="font-num font-bold text-emerald-800">{idx + 1}.</span>
+                  <span>{pt[lang]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <h3 className="text-xs font-bold text-amber-900">
+              {THEOLOGICAL_FOUNDATION.whomChurchServesTitle[lang]}
+            </h3>
+            <ul className="space-y-1.5 text-xs text-slate-700">
+              {THEOLOGICAL_FOUNDATION.whomChurchServesPoints.map((pt, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="font-num font-bold text-amber-700">{idx + 1}.</span>
+                  <span>{pt[lang]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {/* 4 Structural Messenger Categories */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {DEPLOYMENT_AND_FIVE_YEAR_PLAN.map((cat, idx) => (
             <div key={cat.key} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
@@ -513,6 +579,161 @@ export const MinistryCharterSection: React.FC = () => {
 
       {/* 5. Full Financial Guidelines & Local Committee Structure (Expanded by default in Charter) */}
       <IncomeExpenseAndCommitteePanel defaultExpanded={true} />
+
+      {/* 6. Complete Official 16-Fellowship Deployment & 2016 E.C. Report */}
+      <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
+              <Users className="w-4 h-4" />
+              <span>
+                {t(
+                  lang,
+                  'የ16ቱ ሕብረቶች ኦፊሴላዊ ስምሪት እና የ2016 ዓ/ም የተላኩ ወንጌላውያን መዝገብ',
+                  'Official 16-Fellowship Registry & 2016 E.C. Sent Evangelists Report'
+                )}
+              </span>
+            </div>
+            <h2 className="text-base font-bold text-slate-900 mt-0.5">
+              {t(
+                lang,
+                'ከምዕራብ ዓባያ እስከ ሾጮራ ታዳጊ አጥቢያዎች ህብረት — አጠቃላይ እና የ2016 ዓ/ም ድምር',
+                'From Mirab Abaya to Shochora Emerging Fellowship — Cumulative & 2016 E.C. Counts'
+              )}
+            </h2>
+          </div>
+          <span className="text-xs font-semibold text-slate-500 font-num">
+            {t(lang, 'ጠቅላላ የቀጠናው ድምር፦ 175', 'Official Zone Active Total: 175')}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th className="text-left font-semibold px-4 py-3">
+                  {t(lang, 'ሕብረት / ደረጃ', 'Fellowship / Status')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'አከባቢያዊ', 'Local')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ክልላዊ', 'Regional')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ብሔራዊ', 'National')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ሚስዮናዊ', 'Missionary')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, 'ጠቅላላ ድምር', 'Official Total')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap border-l border-slate-200">
+                  {t(lang, '2016 ዓ/ም (ብ/ክ/አ)', '2016 E.C. (N/R/L)')}
+                </th>
+                <th className="text-right font-semibold px-3 py-3 whitespace-nowrap">
+                  {t(lang, '2016 ድምር', '2016 Total')}
+                </th>
+                <th className="text-left font-semibold px-4 py-3">
+                  {t(lang, 'ማስታወሻ', 'Official Note')}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {OFFICIAL_FELLOWSHIP_ORDER.map((id) => {
+                const off = OFFICIAL_FELLOWSHIP_DEPLOYMENTS[id];
+                if (!off) return null;
+                return (
+                  <tr key={id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5">
+                      <div className="font-semibold text-slate-900">{off.officialName[lang]}</div>
+                      {off.designation && (
+                        <div className="text-[11px] font-medium text-amber-700">
+                          {off.designation[lang]}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-700">
+                      {off.local}
+                      {off.genderBreakdown && (
+                        <span className="block text-[10px] text-slate-400">
+                          {maleShort}/{off.genderBreakdown.local.male} · {femaleShort}/
+                          {off.genderBreakdown.local.female}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-700">
+                      {off.regional}
+                      {off.genderBreakdown && (
+                        <span className="block text-[10px] text-slate-400">
+                          {maleShort}/{off.genderBreakdown.regional.male} · {femaleShort}/
+                          {off.genderBreakdown.regional.female}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-700">
+                      {off.national}
+                      {off.genderBreakdown && (
+                        <span className="block text-[10px] text-slate-400">
+                          {maleShort}/{off.genderBreakdown.national.male} · {femaleShort}/
+                          {off.genderBreakdown.national.female}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-700">
+                      {off.international}
+                      {off.genderBreakdown && (
+                        <span className="block text-[10px] text-slate-400">
+                          {maleShort}/{off.genderBreakdown.international.male} · {femaleShort}/
+                          {off.genderBreakdown.international.female}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num font-bold text-slate-900">
+                      {off.total}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num text-slate-600 border-l border-slate-100 whitespace-nowrap">
+                      {off.sent2016.national} / {off.sent2016.regional} / {off.sent2016.local}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-num font-bold text-emerald-800">
+                      {off.sent2016.total}
+                    </td>
+                    <td className="px-4 py-2.5 text-[11px] text-slate-500 max-w-xs">
+                      {off.note ? off.note[lang] : '—'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="bg-[#0f2922] text-white font-semibold">
+                <td className="px-4 py-3">
+                  {t(lang, 'የደቡብ ምዕራብ ቀጠና አጠቃላይ ድምር', 'Southwest Zone Active Total')}
+                </td>
+                <td className="px-3 py-3 text-right font-num">62</td>
+                <td className="px-3 py-3 text-right font-num">70</td>
+                <td className="px-3 py-3 text-right font-num">41</td>
+                <td className="px-3 py-3 text-right font-num">2</td>
+                <td className="px-3 py-3 text-right font-num text-amber-300">
+                  {ZONE_DEPLOYMENT_TOTALS.currentActive}
+                </td>
+                <td className="px-3 py-3 text-right font-num border-l border-white/15">
+                  {t(lang, 'የ5 ዓመት ዕቅድ', '5-Yr Target')}
+                </td>
+                <td className="px-3 py-3 text-right font-num text-amber-300" colSpan={2}>
+                  {formatNumber(ZONE_DEPLOYMENT_TOTALS.fiveYearTarget)}{' '}
+                  {t(
+                    lang,
+                    '(17 ሚስዮን · 1,000 ብሔራዊ · 2,000 ክልላዊ · 1,500 አከባቢያዊ)',
+                    '(17 Int · 1,000 Nat · 2,000 Reg · 1,500 Loc)'
+                  )}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
     </div>
   );
 };

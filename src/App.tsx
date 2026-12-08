@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Lock,
   Menu,
+  Settings,
   Shield,
   Users,
   X,
@@ -22,7 +23,7 @@ import { LoginGate } from './components/LoginGate';
 import { OverviewDashboard } from './components/OverviewDashboard';
 import { SouthwestZonePage } from './components/SouthwestZonePage';
 import { FellowshipsPage } from './components/FellowshipsPage';
-import { GospelMinistryPage } from './components/GospelMinistryPage';
+import { GospelMinistryPage, type GospelTab } from './components/GospelMinistryPage';
 import { SpiritualSectorPage } from './components/SpiritualSectorPage';
 import { AdministrationPage } from './components/AdministrationPage';
 import { MissionaryProfilesPage } from './components/MissionaryProfilesPage';
@@ -36,6 +37,7 @@ import {
 } from './i18n/translations';
 import { ReportEntryModal } from './components/ReportEntryModal';
 import { MissionGeminiChatDrawer } from './components/MissionGeminiChatDrawer';
+import { SettingsModal } from './components/SettingsModal';
 
 const NAV_CONFIG: Array<{
   id: NavSection;
@@ -83,11 +85,16 @@ export default function App() {
     promoteStationToChurch,
     updatePlantingStation,
     deletePlantingStation,
+    upsertPlan,
+    deletePlan,
+    updateDepartmentInfo,
     resetToDefaults,
   } = useMissionStore(authToken, handleLockApp);
 
   const [activeSection, setActiveSection] = useState<NavSection>('overview');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [gospelTab, setGospelTab] = useState<GospelTab>('fellowships');
+  const [universalMenuOpen, setUniversalMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusedMissionaryId, setFocusedMissionaryId] = useState<string | null>(
     data.missionaries[0]?.id || null
   );
@@ -117,12 +124,16 @@ export default function App() {
     const plantingStations = data.plantingStations.filter(
       (s) => s.fellowshipId === scopedFellowshipId
     );
+    const plans = (data.plans || []).filter(
+      (p) => p.scopeType === 'fellowship' && p.fellowshipId === scopedFellowshipId
+    );
     return {
       ...data,
       fellowships,
       missionaries,
       reports,
       plantingStations,
+      plans,
     };
   }, [data, scopedFellowshipId]);
 
@@ -140,11 +151,11 @@ export default function App() {
     if (!authSession) return [];
     return navItems.filter((item) => {
       if (item.id === 'superadmin') return authSession.role === 'super_admin';
-      if (authSession.fellowshipId) {
-        return (
-          item.id === 'fellowships' ||
-          authSession.allowedSections.includes(item.id)
-        );
+      if (authSession.portalType === 'fellowship' || authSession.fellowshipId) {
+        return item.id === 'fellowships';
+      }
+      if (authSession.portalType === 'zone' && authSession.role === 'coordinator') {
+        return true;
       }
       return (
         authSession.role === 'super_admin' ||
@@ -202,6 +213,11 @@ export default function App() {
     setActiveSection('fellowships');
   };
 
+  const handleOpenCharter = () => {
+    setGospelTab('charter');
+    setActiveSection('gospel');
+  };
+
   const currentSection = visibleNavItems.some((i) => i.id === activeSection)
     ? activeSection
     : visibleNavItems[0]?.id || 'fellowships';
@@ -209,7 +225,13 @@ export default function App() {
   const activeNavItem =
     navItems.find((n) => n.id === currentSection) || navItems[0];
 
-  const mobilePrimaryTabs = visibleNavItems.slice(0, 4);
+  const mobilePrimaryTabs = visibleNavItems.slice(0, 3);
+  const mobileGridClass =
+    mobilePrimaryTabs.length <= 1
+      ? 'grid-cols-3'
+      : mobilePrimaryTabs.length === 2
+        ? 'grid-cols-4'
+        : 'grid-cols-5';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row">
@@ -285,6 +307,15 @@ export default function App() {
 
           <button
             type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="w-full min-h-[38px] flex items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15 transition-colors whitespace-nowrap"
+          >
+            <Settings className="w-3.5 h-3.5 shrink-0" />
+            <span>{t(lang, 'ቅንብሮች (Settings)', 'Settings')}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => exportFullMissionWorkbook(scopedData, selectedYear, lang)}
             className="w-full min-h-[40px] flex items-center justify-center gap-2 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
           >
@@ -305,9 +336,18 @@ export default function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 lg:pl-68 flex flex-col min-h-screen">
-        {/* Compact Top Header */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 h-13 lg:h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        {/* Compact Top Header — Menu & Settings present on EVERY page */}
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setUniversalMenuOpen(true)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors shrink-0"
+              aria-label={t(lang, 'ዋና ሜኑ ክፈት', 'Open Main Menu')}
+            >
+              <Menu className="w-4 h-4 text-[#0f2922]" />
+              <span>{t(lang, 'ሜኑ', 'Menu')}</span>
+            </button>
             <img
               src="/src/assets/images/mission_emblem_mark_1795334271807.jpg"
               alt={t(lang, 'አርማ', 'Emblem')}
@@ -327,32 +367,34 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+              aria-label={t(lang, 'ቅንብሮች ክፈት', 'Open Settings')}
+            >
+              <Settings className="w-4 h-4 text-slate-700 shrink-0" />
+              <span className="hidden sm:inline">{t(lang, 'ቅንብሮች', 'Settings')}</span>
+            </button>
             <button
               type="button"
               onClick={() => setChatOpen(true)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0"
               aria-label={t(lang, 'የሚሽን AI ረዳት ክፈት', 'Open Mission AI Assistant')}
             >
               <Bot className="w-4 h-4 text-emerald-800 shrink-0" />
               <span className="hidden sm:inline">{t(lang, 'AI ረዳት', 'AI Assistant')}</span>
               <span className="sm:hidden">AI</span>
             </button>
-            <LanguageSwitcher compact />
+            <div className="hidden md:block">
+              <LanguageSwitcher compact />
+            </div>
             <PWAInstallButton compact />
             <button
               type="button"
-              onClick={handleLockApp}
-              className="lg:hidden min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              aria-label={t(lang, 'ስርዓቱን ቆልፍ', 'Lock System')}
-              title={t(lang, 'ስርዓቱን ቆልፍ', 'Lock System')}
-            >
-              <Lock className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
               onClick={() => exportFullMissionWorkbook(scopedData, selectedYear, lang)}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0f2922] px-3 sm:px-4 py-2 text-xs font-semibold text-white hover:bg-[#163b31] transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0f2922] px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#163b31] transition-colors whitespace-nowrap shrink-0"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">{t(lang, 'ወደ Excel አውርድ', 'Export Excel')}</span>
@@ -369,6 +411,7 @@ export default function App() {
               selectedYear={selectedYear}
               onYearChange={setSelectedYear}
               onNavigate={setActiveSection}
+              onOpenCharter={handleOpenCharter}
               onOpenReportModal={openReportModal}
               onExportExcel={() => exportFullMissionWorkbook(scopedData, selectedYear, lang)}
             />
@@ -381,19 +424,40 @@ export default function App() {
               onYearChange={setSelectedYear}
               onOpenFellowship={handleOpenFellowship}
               onNavigate={setActiveSection}
+              onOpenCharter={handleOpenCharter}
               onExportExcel={() => exportFullMissionWorkbook(scopedData, selectedYear, lang)}
+              onAddMissionary={addMissionary}
+              onUpdateMissionary={updateMissionary}
+              onDeleteMissionary={deleteMissionary}
+              onOpenReportModal={openReportModal}
+              onOpenMissionaryProfile={handleSelectProfile}
+              onUpsertPlan={upsertPlan}
+              onDeletePlan={deletePlan}
+              onDeleteFellowship={deleteFellowship}
+              canManageZone={
+                authSession.role === 'super_admin' ||
+                (authSession.portalType === 'zone' && authSession.role !== 'reporter')
+              }
             />
           )}
 
           {currentSection === 'fellowships' && (
             <FellowshipsPage
               data={scopedData}
+              selectedYear={selectedYear}
+              availableYears={data.availableYears}
+              onYearChange={setSelectedYear}
               scopedFellowshipId={scopedFellowshipId}
               focusedFellowshipId={scopedFellowshipId || focusedFellowshipId}
               onSelectFellowship={setFocusedFellowshipId}
               onAddFellowship={addFellowship}
               onUpdateFellowship={updateFellowship}
               onDeleteFellowship={deleteFellowship}
+              onAddMissionary={addMissionary}
+              onUpdateMissionary={updateMissionary}
+              onDeleteMissionary={deleteMissionary}
+              onUpsertPlan={upsertPlan}
+              onDeletePlan={deletePlan}
               onOpenMissionaryProfile={handleSelectProfile}
               onOpenReportModal={openReportModal}
             />
@@ -407,8 +471,12 @@ export default function App() {
               onAddYear={addYear}
               onAddFellowship={addFellowship}
               onUpdateFellowship={updateFellowship}
+              onDeleteFellowship={deleteFellowship}
               onOpenReportModal={openReportModal}
+              onDeleteReport={deleteReport}
               onSelectMissionaryProfile={handleSelectProfile}
+              activeTab={gospelTab}
+              onTabChange={setGospelTab}
             />
           )}
 
@@ -419,8 +487,11 @@ export default function App() {
               onYearChange={setSelectedYear}
               onAddYear={addYear}
               onOpenReportModal={openReportModal}
+              onDeleteReport={deleteReport}
               onAddPlantingStation={addPlantingStation}
               onPromoteStationToChurch={promoteStationToChurch}
+              onUpdatePlantingStation={updatePlantingStation}
+              onDeletePlantingStation={deletePlantingStation}
             />
           )}
 
@@ -431,6 +502,7 @@ export default function App() {
               onYearChange={setSelectedYear}
               onAddYear={addYear}
               onOpenReportModal={openReportModal}
+              onDeleteReport={deleteReport}
               onUpdateMissionarySalary={(id, patch) => updateMissionary(id, patch)}
             />
           )}
@@ -443,7 +515,9 @@ export default function App() {
               onSelectMissionary={setFocusedMissionaryId}
               onAddMissionary={addMissionary}
               onUpdateMissionary={updateMissionary}
+              onDeleteMissionary={deleteMissionary}
               onOpenReportModal={openReportModal}
+              onDeleteReport={deleteReport}
             />
           )}
 
@@ -474,7 +548,7 @@ export default function App() {
         aria-label={t(lang, 'የሞባይል ዳሰሳ', 'Mobile Navigation')}
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
       >
-        <div className="grid grid-cols-5 h-15">
+        <div className={`grid ${mobileGridClass} h-15`}>
           {mobilePrimaryTabs.map((item) => {
             const Icon = item.icon;
             const active = currentSection === item.id;
@@ -484,7 +558,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setActiveSection(item.id);
-                  setMobileMenuOpen(false);
+                  setUniversalMenuOpen(false);
                 }}
                 className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
                   active ? 'text-[#0f2922] font-bold' : 'text-slate-500 hover:text-slate-800'
@@ -499,44 +573,66 @@ export default function App() {
           })}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(true)}
+            onClick={() => setSettingsOpen(true)}
             className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
-              mobileMenuOpen ||
-              !mobilePrimaryTabs.some((t) => t.id === currentSection)
+              settingsOpen ? 'text-[#0f2922] font-bold' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Settings className="w-5 h-5" />
+            <span className="text-[10px] leading-tight truncate">
+              {t(lang, 'ቅንብሮች', 'Settings')}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setUniversalMenuOpen(true)}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+              universalMenuOpen
                 ? 'text-[#0f2922] font-bold'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] leading-tight truncate">
-              {t(lang, 'ሁሉም ገጾች', 'All Pages')}
+              {t(lang, 'ሜኑ', 'Menu')}
             </span>
           </button>
         </div>
       </nav>
 
-      {/* Mobile All-Pages Bottom Sheet */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex items-end bg-slate-950/50 backdrop-blur-xs">
-          <div className="w-full rounded-t-3xl bg-white border-t border-slate-200 p-5 pb-8 space-y-4">
-            <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto" />
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-sm font-bold text-slate-900">
-                {t(lang, 'ሁሉም የስርዓቱ ገጾች', 'All System Pages')}
+      {/* Universal Menu Slide-Over Drawer (Accessible on ALL pages & screen sizes) */}
+      {universalMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-start bg-slate-950/50 backdrop-blur-xs"
+          onClick={() => setUniversalMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-xs h-full bg-white border-r border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 bg-[#0f2922] text-white flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-bold truncate">
+                  {t(lang, 'ዋና ሜኑ እና መዳረሻ', 'Main Menu & Navigation')}
+                </div>
+                <div className="text-[11px] text-amber-300 truncate">
+                  {txData(authSession.label, lang)}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <LanguageSwitcher compact />
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-2 rounded-lg text-slate-400 hover:bg-slate-100"
-                  aria-label={t(lang, 'ዝጋ', 'Close')}
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setUniversalMenuOpen(false)}
+                className="p-1.5 rounded-lg text-white/80 hover:bg-white/10"
+                aria-label={t(lang, 'ዝጋ', 'Close')}
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+
+            <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+              <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                {t(lang, 'የተፈቀዱ ገጾች', 'Available Pages')}
+              </div>
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = currentSection === item.id;
@@ -546,34 +642,93 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setActiveSection(item.id);
-                      setMobileMenuOpen(false);
+                      setUniversalMenuOpen(false);
                     }}
-                    className={`min-h-[48px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-semibold text-left ${
+                    className={`w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left transition-colors ${
                       active
-                        ? 'border-emerald-800 bg-emerald-50 text-emerald-950'
-                        : 'border-slate-200 bg-white text-slate-700'
+                        ? 'bg-[#0f2922] text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0 text-emerald-800" />
+                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-300' : 'text-emerald-800'}`} />
                     <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
+
+              <div className="pt-3 mt-3 border-t border-slate-200 space-y-2">
+                <div className="px-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                  {t(lang, 'ቅንብሮች እና መሣሪያዎች', 'Settings & Actions')}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUniversalMenuOpen(false);
+                    setSettingsOpen(true);
+                  }}
+                  className="w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 hover:bg-slate-100"
+                >
+                  <Settings className="w-4 h-4 text-[#0f2922]" />
+                  <span>{t(lang, 'የስርዓት ቅንብሮች (Settings)', 'System Settings')}</span>
+                </button>
+                <div className="flex items-center justify-between px-3.5 py-2 rounded-xl border border-slate-200">
+                  <span className="text-xs font-semibold text-slate-700">
+                    {t(lang, 'ቋንቋ', 'Language')}
+                  </span>
+                  <LanguageSwitcher compact />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUniversalMenuOpen(false);
+                    exportFullMissionWorkbook(scopedData, selectedYear, lang);
+                  }}
+                  className="w-full min-h-[42px] flex items-center gap-3 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  <Download className="w-4 h-4 text-emerald-800" />
+                  <span>{t(lang, 'ወደ Excel አውርድ (.xlsx)', 'Export Excel (.xlsx)')}</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                handleLockApp();
-              }}
-              className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950"
-            >
-              <Lock className="w-4 h-4" />
-              <span>{t(lang, 'ስርዓቱን ቆልፍ (ውጣ)', 'Lock System (Sign Out)')}</span>
-            </button>
+
+            <div className="p-3 border-t border-slate-200 bg-slate-50">
+              <button
+                type="button"
+                onClick={() => {
+                  setUniversalMenuOpen(false);
+                  handleLockApp();
+                }}
+                className="w-full min-h-[42px] flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-bold text-amber-950 hover:bg-amber-100"
+              >
+                <Lock className="w-4 h-4" />
+                <span>{t(lang, 'ስርዓቱን ቆልፍ (ውጣ)', 'Lock System (Sign Out)')}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Universal Settings Modal (Accessible on ALL pages) */}
+      <SettingsModal
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        authToken={authToken}
+        authSession={authSession}
+        selectedYear={selectedYear}
+        availableYears={data.availableYears}
+        onYearChange={setSelectedYear}
+        onAddYear={addYear}
+        departmentName={data.departmentName}
+        coordinatorName={data.coordinatorName}
+        onUpdateDepartmentInfo={updateDepartmentInfo}
+        scopedFellowship={
+          scopedFellowshipId ? scopedData.fellowships[0] || null : null
+        }
+        onUpdateFellowship={updateFellowship}
+        onNavigate={setActiveSection}
+        onExportExcel={() => exportFullMissionWorkbook(scopedData, selectedYear, lang)}
+        onLockApp={handleLockApp}
+      />
 
       {/* Quarterly Report Entry Modal */}
       <ReportEntryModal

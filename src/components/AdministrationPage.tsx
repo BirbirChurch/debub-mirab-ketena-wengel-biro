@@ -18,6 +18,7 @@ interface AdministrationPageProps {
   onYearChange: (year: string) => void;
   onAddYear: (yearLabel: string) => void;
   onOpenReportModal: (missionaryId?: string, quarter?: QuarterKey) => void;
+  onDeleteReport?: (reportId: string) => void;
   onUpdateMissionarySalary: (
     missionaryId: string,
     patch: Pick<Missionary, 'requiredMonthlySalary' | 'actualMonthlySalary' | 'zoneMonthlySupplement'>
@@ -30,6 +31,7 @@ export const AdministrationPage: React.FC<AdministrationPageProps> = ({
   onYearChange,
   onAddYear,
   onOpenReportModal,
+  onDeleteReport,
   onUpdateMissionarySalary,
 }) => {
   const { lang } = useLanguage();
@@ -384,7 +386,7 @@ export const AdministrationPage: React.FC<AdministrationPageProps> = ({
                     <td className="px-4 py-3 font-semibold text-slate-900">
                       {txData(f.name, lang)}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{txData(f.zoneArea, lang)}</td>
+                    <td className="px-4 py-3 text-slate-600">{txData(f.zoneArea, lang) || '-'}</td>
                     <td className="px-4 py-3 text-right font-num text-slate-700">
                       {list.filter((m) => m.category === 'international').length}
                     </td>
@@ -452,6 +454,7 @@ export const AdministrationPage: React.FC<AdministrationPageProps> = ({
         onYearChange={onYearChange}
         onAddYear={onAddYear}
         onOpenEntryModal={onOpenReportModal}
+        onDeleteReport={onDeleteReport}
       />
 
       {/* Salary Edit Modal */}

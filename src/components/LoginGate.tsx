@@ -353,7 +353,9 @@ export const LoginGate: React.FC<LoginGateProps> = ({ onAuthenticated }) => {
                     ) : (
                       fellowships.map((f) => (
                         <option key={f.id} value={f.id}>
-                          {txData(f.name, lang)} ({txData(f.zoneArea, lang)})
+                          {f.zoneArea
+                            ? `${txData(f.name, lang)} (${txData(f.zoneArea, lang)})`
+                            : txData(f.name, lang)}
                         </option>
                       ))
                     )}

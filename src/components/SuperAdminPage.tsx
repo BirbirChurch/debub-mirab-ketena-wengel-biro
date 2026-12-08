@@ -409,7 +409,7 @@ export const SuperAdminPage: React.FC<SuperAdminPageProps> = ({
       name: editFelName.trim() || editingFellowship.name,
       zoneArea: editFelZone.trim(),
       coordinatorName: editFelCoord.trim(),
-      localChurches: churches.length > 0 ? churches : editingFellowship.localChurches,
+      localChurches: churches,
     });
     setEditingFellowship(null);
     showNotice(

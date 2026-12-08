@@ -3,6 +3,7 @@ import { INITIAL_MISSION_DATA, emptyMetrics } from '../data/initialData';
 import type {
   EvangelismMetrics,
   Fellowship,
+  MissionPlanDocument,
   MissionStoreData,
   Missionary,
   PlantingStation,
@@ -35,7 +36,10 @@ export function useMissionStore(authToken: string | null, onAuthExpired?: () => 
       })
       .then((serverData: MissionStoreData) => {
         if (!active) return;
-        setData(serverData);
+        setData({
+          ...serverData,
+          plans: Array.isArray(serverData.plans) ? serverData.plans : [],
+        });
       })
       .catch(() => {
         // Keep current in-memory state if offline
@@ -307,6 +311,55 @@ export function useMissionStore(authToken: string | null, onAuthExpired?: () => 
     [commit]
   );
 
+  const upsertPlan = useCallback(
+    (plan: Omit<MissionPlanDocument, 'id' | 'updatedAt'> & { id?: string }) => {
+      const now = new Date().toISOString();
+      const id = plan.id || `plan-${plan.scopeType}-${plan.fellowshipId || 'zone'}-${Date.now()}`;
+      const record: MissionPlanDocument = {
+        ...plan,
+        id,
+        updatedAt: now,
+      };
+      commit((prev) => {
+        const currentPlans = Array.isArray(prev.plans) ? prev.plans : [];
+        const years = prev.availableYears.includes(plan.year)
+          ? prev.availableYears
+          : [...prev.availableYears, plan.year];
+        const exists = currentPlans.some((p) => p.id === id);
+        return {
+          ...prev,
+          availableYears: years,
+          plans: exists
+            ? currentPlans.map((p) => (p.id === id ? record : p))
+            : [record, ...currentPlans],
+        };
+      });
+      return id;
+    },
+    [commit]
+  );
+
+  const deletePlan = useCallback(
+    (planId: string) => {
+      commit((prev) => ({
+        ...prev,
+        plans: (Array.isArray(prev.plans) ? prev.plans : []).filter((p) => p.id !== planId),
+      }));
+    },
+    [commit]
+  );
+
+  const updateDepartmentInfo = useCallback(
+    (patch: { departmentName?: string; coordinatorName?: string }) => {
+      commit((prev) => ({
+        ...prev,
+        departmentName: patch.departmentName?.trim() || prev.departmentName,
+        coordinatorName: patch.coordinatorName?.trim() || prev.coordinatorName,
+      }));
+    },
+    [commit]
+  );
+
   return {
     data,
     isLoading,
@@ -327,6 +380,9 @@ export function useMissionStore(authToken: string | null, onAuthExpired?: () => 
     updatePlantingStation,
     deletePlantingStation,
     recordSupportPayment,
+    upsertPlan,
+    deletePlan,
+    updateDepartmentInfo,
     resetToDefaults,
   };
 }

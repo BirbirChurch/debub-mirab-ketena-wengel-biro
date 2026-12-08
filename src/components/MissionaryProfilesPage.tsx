@@ -8,6 +8,7 @@ import {
   Phone,
   Plus,
   Search,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -38,7 +39,9 @@ interface MissionaryProfilesPageProps {
   onSelectMissionary: (id: string | null) => void;
   onAddMissionary: (m: Omit<Missionary, 'id'>) => string;
   onUpdateMissionary: (id: string, patch: Partial<Missionary>) => void;
+  onDeleteMissionary?: (id: string) => void;
   onOpenReportModal: (missionaryId?: string, quarter?: QuarterKey) => void;
+  onDeleteReport?: (reportId: string) => void;
 }
 
 const ACTIVITY_KEYS: Array<keyof EvangelismMetrics> = [
@@ -56,13 +59,16 @@ export const MissionaryProfilesPage: React.FC<MissionaryProfilesPageProps> = ({
   onSelectMissionary,
   onAddMissionary,
   onUpdateMissionary,
+  onDeleteMissionary,
   onOpenReportModal,
+  onDeleteReport,
 }) => {
   const { lang } = useLanguage();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'all' | MissionaryCategory>('all');
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingMissionary, setEditingMissionary] = useState<Missionary | null>(null);
+  const [confirmDeleteMis, setConfirmDeleteMis] = useState<Missionary | null>(null);
 
   const [form, setForm] = useState<Omit<Missionary, 'id'>>({
     fullName: '',
@@ -348,6 +354,16 @@ export const MissionaryProfilesPage: React.FC<MissionaryProfilesPageProps> = ({
                   >
                     <span>{t(lang, 'ሩብ ዓመት ሪፖርት አስገባ', 'Add Quarterly Report')}</span>
                   </button>
+                  {onDeleteMissionary && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteMis(activeMissionary)}
+                      className="min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-red-200 text-xs font-semibold text-red-700 hover:bg-red-50 whitespace-nowrap"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{t(lang, 'ሰርዝ', 'Delete')}</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -432,13 +448,24 @@ export const MissionaryProfilesPage: React.FC<MissionaryProfilesPageProps> = ({
 
               {/* Individual Report Breakdown for Selected Year */}
               <div>
-                <h3 className="text-sm font-bold text-slate-900 mb-2">
-                  {t(
-                    lang,
-                    `የ${txData(selectedYear, lang)} ዓመት ዝርዝር ሪፖርት (ሩብ ዓመት፣ ግማሽ ዓመት እና ዓመታዊ)`,
-                    `${txData(selectedYear, lang)} Detailed Report (Quarterly, Half-Year & Annual)`
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {t(
+                      lang,
+                      `የ${txData(selectedYear, lang)} ዓመት ዝርዝር ሪፖርት (ሩብ ዓመት፣ ግማሽ ዓመት እና ዓመታዊ)`,
+                      `${txData(selectedYear, lang)} Detailed Report (Quarterly, Half-Year & Annual)`
+                    )}
+                  </h3>
+                  {onDeleteReport && activeReport && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteReport(activeReport.id)}
+                      className="text-xs font-semibold text-red-700 hover:underline whitespace-nowrap"
+                    >
+                      {t(lang, 'የዚህን ዓመት ሪፖርት ሰርዝ', 'Delete Year Report')}
+                    </button>
                   )}
-                </h3>
+                </div>
                 <div className="border border-slate-200 rounded-xl overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -795,6 +822,37 @@ export const MissionaryProfilesPage: React.FC<MissionaryProfilesPageProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteMis && onDeleteMissionary && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              {t(lang, 'ሚሽነሪውን ለመሰረዝ እርግጠኛ ነዎት?', 'Delete this missionary?')}
+            </h3>
+            <p className="text-xs text-slate-600">{txData(confirmDeleteMis.fullName, lang)}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteMis(null)}
+                className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                {t(lang, 'ተመለስ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteMissionary(confirmDeleteMis.id);
+                  setConfirmDeleteMis(null);
+                  onSelectMissionary(null);
+                }}
+                className="min-h-[38px] px-4 rounded-lg bg-red-700 text-xs font-semibold text-white"
+              >
+                {t(lang, 'አዎ፣ ሰርዝ', 'Yes, Delete')}
+              </button>
+            </div>
           </div>
         </div>
       )}

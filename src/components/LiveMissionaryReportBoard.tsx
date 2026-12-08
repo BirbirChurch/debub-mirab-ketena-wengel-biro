@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Edit3, Plus, Search } from 'lucide-react';
+import { Calendar, Edit3, Plus, Search, Trash2 } from 'lucide-react';
 import type {
   EvangelismMetrics,
   Fellowship,
@@ -31,6 +31,7 @@ interface LiveMissionaryReportBoardProps {
   onYearChange: (year: string) => void;
   onAddYear: (yearLabel: string) => void;
   onOpenEntryModal: (missionaryId?: string, quarter?: QuarterKey) => void;
+  onDeleteReport?: (reportId: string) => void;
 }
 
 type PeriodView = 'ANNUAL' | 'H1' | 'H2' | 'Q1' | 'Q2' | 'Q3' | 'Q4';
@@ -53,6 +54,7 @@ export const LiveMissionaryReportBoard: React.FC<LiveMissionaryReportBoardProps>
   onYearChange,
   onAddYear,
   onOpenEntryModal,
+  onDeleteReport,
 }) => {
   const { lang } = useLanguage();
   const [period, setPeriod] = useState<PeriodView>('ANNUAL');
@@ -60,6 +62,10 @@ export const LiveMissionaryReportBoard: React.FC<LiveMissionaryReportBoardProps>
   const [search, setSearch] = useState('');
   const [newYearInput, setNewYearInput] = useState('');
   const [showAddYear, setShowAddYear] = useState(false);
+  const [confirmDeleteReport, setConfirmDeleteReport] = useState<{
+    reportId: string;
+    missionaryName: string;
+  } | null>(null);
 
   const PERIOD_OPTIONS: Array<{ id: PeriodView; label: string }> = [
     { id: 'ANNUAL', label: t(lang, 'የአንድ ዓመት ጠቅላላ', 'Full Year') },
@@ -365,21 +371,44 @@ export const LiveMissionaryReportBoard: React.FC<LiveMissionaryReportBoardProps>
                         );
                       })}
                       <td className="px-3 py-2 text-center border-l border-slate-100">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenEntryModal(
-                              m.id,
-                              period === 'Q1' || period === 'Q2' || period === 'Q3' || period === 'Q4'
-                                ? period
-                                : 'Q1'
-                            )
-                          }
-                          className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-md border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>{t(lang, 'አርም', 'Edit')}</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenEntryModal(
+                                m.id,
+                                period === 'Q1' || period === 'Q2' || period === 'Q3' || period === 'Q4'
+                                  ? period
+                                  : 'Q1'
+                              )
+                            }
+                            className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>{t(lang, 'አርም', 'Edit')}</span>
+                          </button>
+                          {onDeleteReport && (() => {
+                            const rep = reports.find(
+                              (r) => r.missionaryId === m.id && r.year === selectedYear
+                            );
+                            if (!rep) return null;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmDeleteReport({
+                                    reportId: rep.id,
+                                    missionaryName: txData(m.fullName, lang),
+                                  })
+                                }
+                                className="p-1.5 text-slate-400 hover:text-red-700 rounded"
+                                title={t(lang, 'የዓመቱን ሪፖርት ሰርዝ', 'Delete year report')}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            );
+                          })()}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -419,6 +448,38 @@ export const LiveMissionaryReportBoard: React.FC<LiveMissionaryReportBoardProps>
           </table>
         </div>
       </div>
+
+      {confirmDeleteReport && onDeleteReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              {t(lang, 'የዚህን ዓመት ሪፖርት ለመሰረዝ እርግጠኛ ነዎት?', 'Delete this year report?')}
+            </h3>
+            <p className="text-xs text-slate-600">
+              {confirmDeleteReport.missionaryName} · {txData(selectedYear, lang)}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteReport(null)}
+                className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                {t(lang, 'ተመለስ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteReport(confirmDeleteReport.reportId);
+                  setConfirmDeleteReport(null);
+                }}
+                className="min-h-[38px] px-4 rounded-lg bg-red-700 text-xs font-semibold text-white"
+              >
+                {t(lang, 'አዎ፣ ሰርዝ', 'Yes, Delete')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

@@ -128,6 +128,38 @@ export interface SupportPaymentRecord {
   recordedAt: string;
 }
 
+export interface PlanQuarterValues {
+  planned: number;
+  actual: number;
+  notes?: string;
+}
+
+export interface PlanLineItem {
+  id: string;
+  code?: string;
+  activityTitle: string;
+  category?: string;
+  unit?: string;
+  annualTarget: number;
+  quarters: Record<QuarterKey, PlanQuarterValues>;
+  notes?: string;
+  responsible?: string;
+  budget?: number;
+}
+
+export interface MissionPlanDocument {
+  id: string;
+  scopeType: 'zone' | 'fellowship';
+  fellowshipId?: string;
+  year: string;
+  title: string;
+  preparedBy?: string;
+  sourceFormat: 'manual' | 'excel' | 'word' | 'pdf';
+  sourceFileName?: string;
+  items: PlanLineItem[];
+  updatedAt: string;
+}
+
 export interface MissionStoreData {
   departmentName: string;
   coordinatorName: string;
@@ -137,5 +169,6 @@ export interface MissionStoreData {
   reports: MissionaryYearReport[];
   plantingStations: PlantingStation[];
   supportLogs: SupportPaymentRecord[];
+  plans: MissionPlanDocument[];
   lastUpdated: string;
 }

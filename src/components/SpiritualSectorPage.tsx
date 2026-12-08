@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowUpRight, Building2, CheckCircle2, MapPin, Plus, X } from 'lucide-react';
+import { ArrowUpRight, Building2, CheckCircle2, Edit3, MapPin, Plus, Trash2, X } from 'lucide-react';
 import type { MissionStoreData, PlantingStation, QuarterKey } from '../types/mission';
 import { formatNumber, getQuarterLabel } from '../utils/calculations';
 import { resolveStationQuarter } from '../utils/stationGrowth';
@@ -13,8 +13,11 @@ interface SpiritualSectorPageProps {
   onYearChange: (year: string) => void;
   onAddYear: (yearLabel: string) => void;
   onOpenReportModal: (missionaryId?: string, quarter?: QuarterKey) => void;
+  onDeleteReport?: (reportId: string) => void;
   onAddPlantingStation: (station: Omit<PlantingStation, 'id'>) => void;
   onPromoteStationToChurch: (stationId: string, year: string) => void;
+  onUpdatePlantingStation?: (stationId: string, patch: Partial<PlantingStation>) => void;
+  onDeletePlantingStation?: (stationId: string) => void;
 }
 
 export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
@@ -23,12 +26,17 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
   onYearChange,
   onAddYear,
   onOpenReportModal,
+  onDeleteReport,
   onAddPlantingStation,
   onPromoteStationToChurch,
+  onUpdatePlantingStation,
+  onDeletePlantingStation,
 }) => {
   const { lang } = useLanguage();
   const [stationFilter, setStationFilter] = useState<'all' | 'station' | 'church'>('all');
   const [showAddStation, setShowAddStation] = useState(false);
+  const [editingStation, setEditingStation] = useState<PlantingStation | null>(null);
+  const [confirmDeleteStation, setConfirmDeleteStation] = useState<PlantingStation | null>(null);
   const [form, setForm] = useState<Omit<PlantingStation, 'id'>>({
     name: '',
     location: '',
@@ -56,13 +64,8 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
     0
   );
 
-  const handleAddStation = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.name.trim()) return;
-    onAddPlantingStation({
-      ...form,
-      becameChurchYear: form.status === 'church' ? form.becameChurchYear || selectedYear : undefined,
-    });
+  const openCreateStationModal = () => {
+    setEditingStation(null);
     setForm({
       name: '',
       location: '',
@@ -75,6 +78,40 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
       believersCount: 0,
       notes: '',
     });
+    setShowAddStation(true);
+  };
+
+  const openEditStationModal = (s: PlantingStation) => {
+    setEditingStation(s);
+    setForm({
+      name: s.name,
+      location: s.location,
+      fellowshipId: s.fellowshipId,
+      missionaryId: s.missionaryId,
+      startedYear: s.startedYear,
+      startedQuarter: s.startedQuarter || 'Q1',
+      status: s.status,
+      becameChurchYear: s.becameChurchYear || '',
+      believersCount: s.believersCount,
+      notes: s.notes || '',
+    });
+    setShowAddStation(true);
+  };
+
+  const handleSaveStation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    const payload: Omit<PlantingStation, 'id'> = {
+      ...form,
+      becameChurchYear:
+        form.status === 'church' ? form.becameChurchYear || selectedYear : undefined,
+    };
+    if (editingStation && onUpdatePlantingStation) {
+      onUpdatePlantingStation(editingStation.id, payload);
+    } else {
+      onAddPlantingStation(payload);
+    }
+    setEditingStation(null);
     setShowAddStation(false);
   };
 
@@ -120,6 +157,7 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
         onYearChange={onYearChange}
         onAddYear={onAddYear}
         onOpenEntryModal={onOpenReportModal}
+        onDeleteReport={onDeleteReport}
       />
 
       {/* Planting Stations & Matured Local Churches Section */}
@@ -227,7 +265,7 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowAddStation(true)}
+                onClick={openCreateStationModal}
                 className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0f2922] px-4 py-2 text-xs font-semibold text-white hover:bg-[#163b31] whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
@@ -267,7 +305,18 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredStations.map((s) => {
+                {filteredStations.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-500">
+                      {t(
+                        lang,
+                        'እስካሁን የተመዘገበ የተከላ ጣቢያ የለም። አዲስ ጣቢያ ለመጨመር «አዲስ ጣቢያ ጨምር» የሚለውን ይጫኑ።',
+                        'No planting stations recorded yet. Click "Add Station" to register one.'
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredStations.map((s) => {
                   const fel = data.fellowships.find((f) => f.id === s.fellowshipId)?.name ?? '-';
                   const mis = data.missionaries.find((m) => m.id === s.missionaryId)?.fullName ?? '-';
                   return (
@@ -309,37 +358,58 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {s.status === 'station' ? (
-                          <button
-                            type="button"
-                            onClick={() => onPromoteStationToChurch(s.id, selectedYear)}
-                            className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-md border border-emerald-700/30 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap"
-                          >
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                            <span>{t(lang, 'አጥቢያ አድርግ', 'Promote to Church')}</span>
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">
-                            {t(lang, 'ተመዝግቧል', 'Recorded')}
-                          </span>
-                        )}
+                        <div className="inline-flex items-center gap-1">
+                          {s.status === 'station' && (
+                            <button
+                              type="button"
+                              onClick={() => onPromoteStationToChurch(s.id, selectedYear)}
+                              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-md border border-emerald-700/30 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 whitespace-nowrap"
+                            >
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              <span>{t(lang, 'አጥቢያ አድርግ', 'Promote')}</span>
+                            </button>
+                          )}
+                          {onUpdatePlantingStation && (
+                            <button
+                              type="button"
+                              onClick={() => openEditStationModal(s)}
+                              className="p-1.5 text-slate-500 hover:text-emerald-800 rounded"
+                              title={t(lang, 'አርም', 'Edit')}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {onDeletePlantingStation && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteStation(s)}
+                              className="p-1.5 text-slate-400 hover:text-red-700 rounded"
+                              title={t(lang, 'ሰርዝ', 'Delete')}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>
         </div>
       </section>
 
-      {/* Add Planting Station Modal */}
+      {/* Add / Edit Planting Station Modal */}
       {showAddStation && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-xs sm:p-4">
           <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
-                {t(lang, 'አዲስ የተከላ ጣቢያ / አጥቢያ መዝግብ', 'Register New Station / Church')}
+                {editingStation
+                  ? t(lang, 'የተከላ ጣቢያ / አጥቢያ መረጃ አርም', 'Edit Station / Church')
+                  : t(lang, 'አዲስ የተከላ ጣቢያ / አጥቢያ መዝግብ', 'Register New Station / Church')}
               </h3>
               <button
                 type="button"
@@ -349,7 +419,7 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleAddStation} className="p-5 space-y-3">
+            <form onSubmit={handleSaveStation} className="p-5 space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   {t(lang, 'የጣቢያው / አጥቢያው ስም', 'Station / Church Name')}
@@ -507,6 +577,36 @@ export const SpiritualSectorPage: React.FC<SpiritualSectorPageProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteStation && onDeletePlantingStation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900">
+              {t(lang, 'ጣቢያውን ለመሰረዝ እርግጠኛ ነዎት?', 'Delete this planting station?')}
+            </h3>
+            <p className="text-xs text-slate-600">{txData(confirmDeleteStation.name, lang)}</p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteStation(null)}
+                className="min-h-[38px] px-4 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700"
+              >
+                {t(lang, 'ተመለስ', 'Cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeletePlantingStation(confirmDeleteStation.id);
+                  setConfirmDeleteStation(null);
+                }}
+                className="min-h-[38px] px-4 rounded-lg bg-red-700 text-xs font-semibold text-white"
+              >
+                {t(lang, 'አዎ፣ ሰርዝ', 'Yes, Delete')}
+              </button>
+            </div>
           </div>
         </div>
       )}
